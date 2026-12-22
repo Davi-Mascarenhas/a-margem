@@ -1,0 +1,76 @@
+/* Superfícies neutras e verde-sálvia da mesma família visual do Entrelinhas. */
+:root {
+  --accent-bg-color: #607653;
+  --accent-fg-color: #ffffff;
+  --accent-color: #4f6344;
+}
+
+/* Janelas de nota */
+window.note { border-radius: 12px; }
+window.note.terminal { border-radius: 8px; }
+window.note.glass { border-radius: 6px; }
+window.note.free, window.note.free:backdrop { box-shadow: none; outline: none; }
+window.note.free.active { outline: 1px dashed alpha(currentColor, 0.45); outline-offset: -1px; }
+window.note .titlebar, window.note .titlebar:backdrop { background: none; border: none; box-shadow: none; color: inherit; }
+window.note .note-header { padding: 6px 6px 0 14px; min-height: 28px; }
+window.note .note-content { padding: 4px 14px 12px 14px; }
+window.note textview, window.note textview text,
+window.note textview:backdrop, window.note textview text:backdrop {
+  background: none; color: inherit; font: inherit; caret-color: currentColor;
+}
+window.note textview.block-cursor text { caret-color: transparent; }
+window.note text > selection { background-color: alpha(currentColor, 0.22); color: inherit; }
+window.note.free textview text, window.note.free label { text-shadow: 0 1px 3px var(--note-shadow, transparent); }
+window.note .note-title { font-weight: 700; background: none; padding: 0; min-height: 24px; }
+window.note button.flat { color: inherit; min-width: 24px; min-height: 24px; padding: 2px; }
+window.note .note-controls { opacity: 0; transition: opacity 130ms ease-out; }
+window.note.active .note-controls { opacity: 1; }
+.no-animations window.note .note-controls, window.note.no-animations .note-controls { transition: none; }
+window.note .quiet { opacity: 0; transition: opacity 130ms ease-out; }
+window.note.active .quiet { opacity: 1; }
+.secondary { color: var(--note-secondary, alpha(currentColor, 0.7)); }
+
+window.note checkbutton.item check {
+  min-width: 13px; min-height: 13px; border-radius: 4px; padding: 0; margin: 2px 0 0 0;
+  background: none; border: 1px solid var(--note-secondary); box-shadow: none; color: transparent;
+}
+window.note checkbutton.item check:checked { background-color: var(--note-secondary); color: var(--note-background); }
+window.note .item-done { text-decoration: line-through; color: var(--note-secondary); }
+window.note progressbar trough, window.note progressbar progress { min-height: 3px; border-radius: 2px; border: none; }
+window.note progressbar trough { background-color: alpha(currentColor, 0.15); }
+window.note progressbar progress { background-color: var(--note-secondary); }
+window.note .drop-target { background-color: alpha(currentColor, 0.08); border-radius: 6px; }
+window.note .note-chip { background-color: alpha(currentColor, 0.09); border-radius: 7px; padding: 2px 9px; min-height: 22px; font-weight: 500; }
+window.note .note-chip:hover { background-color: alpha(currentColor, 0.17); }
+window.note entry.plain, window.note entry.plain:focus-within {
+  background: none; box-shadow: none; outline: none; border: none; padding: 0; min-height: 26px; color: inherit;
+}
+.countdown-number { font-size: 2.4em; font-weight: 300; font-feature-settings: "tnum"; }
+
+/* Seletores de cor */
+.swatch { min-width: 24px; min-height: 24px; padding: 0; border-radius: 12px; border: 1px solid alpha(currentColor, 0.18); box-shadow: none; }
+.swatch:hover { border-color: alpha(currentColor, 0.5); }
+.swatch:checked, .swatch.selected { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+
+/* Central */
+.central-sidebar row { min-height: 36px; border-radius: 8px; }
+.count { font-size: 0.85em; opacity: 0.6; font-feature-settings: "tnum"; }
+flowboxchild.note-child { padding: 0; border-radius: 12px; background: none; }
+flowboxchild.note-child:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.note-card { border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 3px alpha(black, 0.12); transition: box-shadow 130ms ease-out; }
+.note-card:hover { box-shadow: 0 3px 10px alpha(black, 0.18); }
+.note-card.terminal { border-radius: 8px; }
+.note-card .card-title { font-weight: 700; }
+.note-card .card-meta { font-size: 0.82em; color: var(--note-secondary); }
+.note-card .card-actions { opacity: 0; transition: opacity 130ms ease-out; }
+.note-card:hover .card-actions, .note-card:focus-within .card-actions, .note-card.selecting .card-actions { opacity: 1; }
+.note-card button.flat { color: inherit; min-width: 26px; min-height: 26px; padding: 2px; }
+.note-card.selected { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.note-row { padding: 9px 12px; border-radius: 9px; }
+.note-row:hover { background-color: alpha(currentColor, 0.05); }
+.note-row.selected { background-color: alpha(var(--accent-bg-color), 0.18); }
+.note-row .card-title { font-weight: 600; }
+.note-row .card-meta { font-size: 0.85em; opacity: 0.65; }
+.note-dot { min-width: 14px; min-height: 14px; border-radius: 7px; border: 1px solid alpha(currentColor, 0.2); }
+.tag { font-size: 0.8em; padding: 1px 7px; border-radius: 6px; background-color: alpha(currentColor, 0.1); }
+.serif-title { font-family: "Literata", "Noto Serif", "Liberation Serif", serif; font-weight: 500; }
