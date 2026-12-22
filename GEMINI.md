@@ -52,7 +52,7 @@ janelas GTK (amargem/ui) ──────────────────�
 ```sh
 bin/a-margem                                # executar
 python3 -m unittest discover -s tests -v    # testar
-scripts/install-extension.sh                # extensão, só no usuário atual
+scripts/install-extension.sh                # extensão, só no usuário atual (--no-enable só copia)
 scripts/install-local.sh                    # aplicativo e extensão, sem sudo (--uninstall remove)
 scripts/build-deb.sh                        # pacote em dist/
 ```
@@ -108,6 +108,8 @@ Versionamento semântico. O número fica em `amargem/__init__.py` e se repete em
 - O desfoque do Shell é retangular; por isso, o estilo Vidro tem cantos quase retos. Janelas GTK são translúcidas, sem desfoque.
 - Tudo o que `enable()` cria precisa ser desfeito em `disable()`.
 - O Shell desliga as extensões ao bloquear a tela. O aplicativo escuta `org.gnome.Shell.ScreenShield` e só recorre às janelas se a extensão não voltar depois do desbloqueio.
+- `org.gnome.Shell.Extensions` é um serviço auxiliar iniciado sob demanda. Consulte primeiro `/org/gnome/Shell`, do próprio Shell, que está sempre no ar.
+- Diálogos embutidos encolhem com a central. Conteúdo maior usa `AuxiliaryWindow`, em `ui/modal.py`; alertas curtos continuam nativos.
 - Declare em `metadata.json` só as versões do Shell testadas.
 
 ## Entrelinhas
