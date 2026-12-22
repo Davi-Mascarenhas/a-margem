@@ -56,7 +56,7 @@ DEFAULT_SIZES = {
 MIN_WIDTH, MIN_HEIGHT = 160, 90
 MAX_WIDTH, MAX_HEIGHT = 1600, 1600
 MIN_FONT, MAX_FONT = 9, 40
-MIN_OPACITY = 0.2
+MIN_OPACITY = 0.3
 
 # Campos que compõem o histórico de alterações.
 REVISION_FIELDS = (
