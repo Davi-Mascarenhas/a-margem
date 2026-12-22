@@ -182,8 +182,7 @@ class NoteWindow(Gtk.ApplicationWindow):
         self._reminder.set_child(self._labelled("alarm-symbolic", label))
         self._footer.set_visible(bool(due) or note.kind == "reminder")
         for button in (self._snooze, self._finish):
-            button.set_visible(bool(due))
-            (button.remove_css_class if waiting else button.add_css_class)("quiet")
+            button.set_visible(waiting or bool(note.reminder_snooze))
 
     @staticmethod
     def _labelled(icon: str, label: str) -> Gtk.Box:

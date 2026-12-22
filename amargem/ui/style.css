@@ -23,6 +23,7 @@ window.note text > selection { background-color: alpha(currentColor, 0.22); colo
 window.note.free textview text, window.note.free label { text-shadow: 0 1px 3px var(--note-shadow, transparent); }
 window.note .note-title { font-weight: 700; background: none; padding: 0; min-height: 24px; }
 window.note button.flat { color: inherit; min-width: 24px; min-height: 24px; padding: 2px; }
+window.note button.flat label { font-weight: 400; }
 window.note .note-controls { opacity: 0; transition: opacity 130ms ease-out; }
 window.note.active .note-controls { opacity: 1; }
 .no-animations window.note .note-controls, window.note.no-animations .note-controls { transition: none; }
