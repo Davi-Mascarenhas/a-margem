@@ -310,12 +310,12 @@ class Notebook(GObject.Object):
         return len(ids)
 
     def used_images(self) -> set[str]:
-        """Imagens em uso, incluindo as que ainda podem voltar pelo histórico."""
-        used = set()
+        """Imagens em uso por notas, pelo histórico delas e por modelos salvos."""
+        contents = [template.get("data", {}) for template in self.storage.templates()]
         for note in self.storage.all():
-            snapshots = [note.data, *(item[2]["data"] for item in self.storage.revisions(note.id))]
-            used.update(str(data["image"]) for data in snapshots if data.get("image"))
-        return used
+            contents.append(note.data)
+            contents.extend(item[2]["data"] for item in self.storage.revisions(note.id))
+        return {str(data["image"]) for data in contents if data.get("image")}
 
     def rearrange(self) -> None:
         """Descarta as posições para que todas as notas voltem a um lugar visível."""

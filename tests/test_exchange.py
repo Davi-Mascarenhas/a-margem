@@ -94,6 +94,16 @@ class BackupTest(NotebookTestCase):
                 exchange.restore_backup(self.notebook, bad)
         self.assertEqual(self.notebook.get(self.image.id).title, "foto")
 
+    def test_backup_includes_images_used_only_by_templates(self):
+        name = self.image.data["image"]
+        self.notebook.save_as_template(self.image.id, "Moldura")
+        self.notebook.trash([self.image.id])
+        self.notebook.purge([self.image.id])
+        destination = self.root / "modelos.zip"
+        exchange.create_backup(self.notebook, destination)
+        with zipfile.ZipFile(destination) as archive:
+            self.assertIn(f"imagens/{name}", archive.namelist())
+
     def test_ignores_paths_outside_the_images_folder(self):
         with zipfile.ZipFile(self.archive, "a") as archive:
             archive.writestr("imagens/../../fora.png", b"x")

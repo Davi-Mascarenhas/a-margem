@@ -147,6 +147,20 @@ class NotebookTest(NotebookTestCase):
             self.notebook.set_data(note.id, links=[{"title": "", "url": "javascript:x"}])
         self.assertEqual(len(self.notebook.get(note.id).data["links"]), 1)
 
+    def test_template_keeps_its_image_until_it_is_deleted(self):
+        note = self.notebook.create_image(PNG)
+        name = note.data["image"]
+        template = self.notebook.save_as_template(note.id, "Moldura")
+        self.notebook.trash([note.id])
+        self.notebook.purge([note.id])
+        self.assertIsNotNone(images.path_of(name))
+        copy = self.notebook.create_from_template(template)
+        self.assertEqual(copy.data["image"], name)
+        self.notebook.storage.delete_template(template)
+        self.notebook.trash([copy.id])
+        self.notebook.purge([copy.id])
+        self.assertIsNone(images.path_of(name))
+
     def test_images_keep_proportion_and_are_cleaned_with_the_note(self):
         note = self.notebook.create_image(PNG)
         self.assertEqual((note.data["width"], note.data["height"]), (4, 2))
