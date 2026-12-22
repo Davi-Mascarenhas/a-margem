@@ -83,5 +83,7 @@ cp -r "$root/data/icons/hicolor" "$data/icons/"
 cp "$root/data/$id.metainfo.xml" "$data/metainfo/"
 refresh
 
-"$root/scripts/install-extension.sh"
+# Como no pacote, quem ativa a extensão é o usuário, na apresentação ou nas configurações.
+"$root/scripts/install-extension.sh" --no-enable
 echo "À Margem instalado em $program"
+echo "Abra o aplicativo e ative a extensão para fixar as notas sobre o papel de parede."

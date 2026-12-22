@@ -39,6 +39,7 @@ class LocalInstallTest(ProfileTestCase):
         for _ in range(2):
             result = self.run_script()
             self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("ative a extensão", result.stdout)
         library = self.home / ".local/lib/a-margem"
         self.assertEqual([path.name for path in library.iterdir()], ["amargem"])
 
