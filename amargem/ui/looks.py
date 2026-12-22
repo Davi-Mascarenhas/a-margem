@@ -36,8 +36,9 @@ class LookSheet:
     def class_for(self, note: Note, *, card: bool = False) -> str:
         look = appearance(note.color, note.style, note.opacity, note.data)
         if card and note.style == "free":
-            # Sem papel de parede por trás, a prévia usa um fundo para continuar legível.
-            look["background_css"] = "#6F7A72" if look["ink"] == "#FFFFFF" else "#DDE2DC"
+            # Sem papel de parede por trás, a prévia usa a superfície e a tinta do tema.
+            look |= {"background_css": "var(--card-bg-color)", "ink": "var(--card-fg-color)",
+                     "secondary": "alpha(currentColor, 0.7)"}
         family = "mono" if note.style == "terminal" else note.font_family
         size = min(note.font_size, 15) if card else note.font_size
         key = (*look.values(), family, size)
@@ -54,6 +55,8 @@ class LookSheet:
         )
         if note.style == "glass":
             rule += f" .{name} {{ border: 1px solid {look['border_css']}; }}"
+        elif card and note.style == "free":
+            rule += f" .{name} {{ border: 1px dashed alpha(currentColor, 0.35); }}"
         self._rules[key] = (name, rule)
         while len(self._rules) > MAX_LOOKS:
             self._rules.popitem(last=False)
