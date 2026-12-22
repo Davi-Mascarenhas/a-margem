@@ -14,7 +14,7 @@ from .models import FIELD_NAMES, REVISION_FIELDS, Note, clean_changes, new_id, n
 
 COLUMNS = tuple(name for name in FIELD_NAMES if name != "tags")
 BOOLEAN_COLUMNS = tuple(
-    name for name in COLUMNS if name.startswith("is_") or name == "reminder_done"
+    name for name in COLUMNS if name.startswith("is_") or name == "reminder_fired"
 )
 # Posição, visibilidade e afins não contam como edição do conteúdo.
 EDIT_FIELDS = {*REVISION_FIELDS, "tags", "reminder_at", "reminder_repeat"}

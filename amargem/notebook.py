@@ -386,10 +386,9 @@ class Notebook(GObject.Object):
         return self.update(note_id, **reminders.snooze(minutes))
 
     def finish_reminder(self, note_id: str) -> Note:
-        """Conclui: os únicos terminam e os repetidos seguem para a próxima data."""
-        note = self.get(note_id)
-        if note.reminder_repeat == "none":
-            return self.update(note_id, reminder_done=True, reminder_snooze="")
+        """Conclui: os únicos saem da nota e os repetidos seguem para a próxima data."""
+        if self.get(note_id).reminder_repeat == "none":
+            return self.update(note_id, **reminders.clear())
         return self.update(note_id, reminder_snooze="")
 
     def _scheduled(self) -> list[Note]:

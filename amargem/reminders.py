@@ -57,14 +57,14 @@ def schedule(at: datetime, repeat: str = "none") -> dict[str, Any]:
         "reminder_repeat": repeat,
         "reminder_day": at.day,
         "reminder_snooze": "",
-        "reminder_done": False,
+        "reminder_fired": False,
     }
 
 
 def clear() -> dict[str, Any]:
     return {
         "reminder_at": "", "reminder_repeat": "none", "reminder_day": 0,
-        "reminder_snooze": "", "reminder_done": False,
+        "reminder_snooze": "", "reminder_fired": False,
     }
 
 
@@ -84,12 +84,12 @@ def after_firing(note: Note, now: datetime) -> dict[str, Any]:
     """
     changes: dict[str, Any] = {"reminder_snooze": ""}
     at = parse(note.reminder_at) if note.reminder_at else None
-    if at and at <= now and not note.reminder_done:
+    if at and at <= now and not note.reminder_fired:
         following = next_occurrence(at, note.reminder_repeat, note.reminder_day, now)
         if following:
             changes["reminder_at"] = following.strftime(FORMAT)
         else:
-            changes["reminder_done"] = True
+            changes["reminder_fired"] = True
     return changes
 
 
