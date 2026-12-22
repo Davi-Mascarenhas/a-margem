@@ -22,6 +22,7 @@ Homepage = "https://github.com/Davi-Mascarenhas/a-margem"
 packages = ["amargem", "amargem.ui"]
 
 [tool.setuptools.package-data]
+amargem = ["icons/**/*.svg"]
 "amargem.ui" = ["*.css"]
 
 [tool.setuptools.dynamic]
