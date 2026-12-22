@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from .. import APP_ID, APP_NAME, entrelinhas, exchange
+from .. import APP_ID, APP_NAME, entrelinhas, exchange, shell
 from ..i18n import _, ngettext
 from ..models import KIND_LABELS, KINDS, Note
 from ..notebook import SECTIONS
@@ -39,6 +39,16 @@ SORTS = (
     ("updated", _("Última edição")), ("created", _("Data de criação")),
     ("title", _("Título")), ("color", _("Cor")),
 )
+EXTENSION_OFF = _("A extensão da área de trabalho não está ativa; suas notas estão abrindo em "
+                  "janelas.")
+# Texto e botão da faixa para cada estado em que as notas recorrem a janelas.
+EXTENSION_BANNERS = {
+    "relogin": (_("As notas estão abrindo em janelas até você encerrar a sessão e entrar "
+                  "novamente para concluir a ativação da extensão."), _("Encerrar sessão…")),
+    **dict.fromkeys(("missing", "disabled", "waiting", "user_disabled"),
+                    (EXTENSION_OFF, _("Ativar extensão"))),
+    "error": (EXTENSION_OFF, _("Ver detalhes")),
+}
 
 
 class SidebarRow(Gtk.ListBoxRow):
@@ -77,6 +87,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._refresh_source = 0
         self._tag_names: list[str] = []
         self._preferences: Any = None
+        self._extension_state = "active"
         self._store = Gio.ListStore.new(NoteItem)
         self._build()
         self._add_actions()
@@ -85,8 +96,10 @@ class MainWindow(Adw.ApplicationWindow):
             for name in ("note-added", "note-updated", "note-removed", "reset")
         ]
         self._stop_config = self.config.connect(self._setting_changed)
+        self._stop_shell = self.app.watch_shell(self._check_extension)
         self.connect("close-request", self._on_close)
         self.refresh()
+        self._check_extension()
         if not self.config["onboarding_done"]:
             GLib.idle_add(self._show_onboarding)
 
@@ -182,6 +195,8 @@ class MainWindow(Adw.ApplicationWindow):
         self._banner = Adw.Banner(title=_("Suas notas estão ocultas."), button_label=_("Mostrar"))
         self._banner.connect("button-clicked", lambda _b: self.config.update(
             {"notes_hidden": False}))
+        self._extension_banner = Adw.Banner()
+        self._extension_banner.connect("button-clicked", lambda _b: self._fix_extension())
         self._title = Gtk.Label(xalign=0, css_classes=["serif-title", "title-2"], hexpand=True,
                                 ellipsize=3)
         self._summary = Gtk.Label(css_classes=["dim-label"], valign=Gtk.Align.BASELINE)
@@ -214,7 +229,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._stack.add_named(self._empty, "empty")
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        for widget in (self._banner, heading, self._stack):
+        for widget in (self._banner, self._extension_banner, heading, self._stack):
             box.append(widget)
         view = Adw.ToolbarView(content=box)
         view.add_top_bar(header)
@@ -556,6 +571,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._show_sidebar()
         self._show_heading(len(notes), bool(text or self._kind or self._color))
         self._create.set_menu_model(self._create_menu())
+        self._show_extension()
         if self.selecting:
             self._show_batch()
 
@@ -819,6 +835,46 @@ class MainWindow(Adw.ApplicationWindow):
         OnboardingDialog(self).present(self)
         return GLib.SOURCE_REMOVE
 
+    # Extensão
+
+    def _check_extension(self) -> None:
+        def answered(state: str) -> None:
+            self._extension_state = state
+            self._show_extension()
+
+        self.app.extension.status(self.app.shell_active, answered)
+
+    def _show_extension(self) -> None:
+        """Explica por que notas da área de trabalho estão abrindo em janelas."""
+        if self._closed:
+            return
+        title, button = EXTENSION_BANNERS.get(self._extension_state, ("", ""))
+        if title:
+            self._extension_banner.set_title(title)
+            self._extension_banner.set_button_label(button)
+        self._extension_banner.set_revealed(
+            bool(title) and not self.app.shell_active and not self.app.shell_may_return
+            # A apresentação já oferece a ativação.
+            and self.config["onboarding_done"] and not self.config["notes_hidden"]
+            and (self.config["default_mode"] == "desktop"
+                 or any(note.display_mode == "desktop" for note in self.notebook.visible())))
+
+    def _fix_extension(self) -> None:
+        def logging_out(accepted: bool) -> None:
+            if not accepted:
+                self.toast(_("Encerre a sessão pelo menu do sistema."))
+
+        def enabled(accepted: bool) -> None:
+            if not accepted and not shell.enabled_on_login():
+                self.open_preferences("desktop")
+
+        if self._extension_state == "relogin":
+            self.app.extension.log_out(logging_out)
+        elif self._extension_state in ("missing", "error"):
+            self.open_preferences("desktop")
+        else:
+            self.app.extension.enable(enabled)
+
     def _hide_toggled(self, button: Gtk.ToggleButton) -> None:
         self.config["notes_hidden"] = button.get_active()
 
@@ -839,8 +895,11 @@ class MainWindow(Adw.ApplicationWindow):
     def _setting_changed(self, name: str) -> None:
         if name == "notes_hidden":
             self._show_hidden()
+            self._show_extension()
             for item in self._store:
                 item.emit("changed")
+        elif name in ("default_mode", "onboarding_done"):
+            self._show_extension()
         elif name == "layout":
             self._show_layout()
             self.refresh()
@@ -856,6 +915,7 @@ class MainWindow(Adw.ApplicationWindow):
         for handler in self._handlers:
             self.notebook.disconnect(handler)
         self._stop_config()
+        self._stop_shell()
         if self._refresh_source:
             GLib.source_remove(self._refresh_source)
             self._refresh_source = 0
