@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.a-margem" path="/org/gnome/shell/extensions/a-margem/">
+    <key name="new-note" type="as">
+      <default>['&lt;Control&gt;&lt;Alt&gt;n']</default>
+      <summary>Criar uma nota rápida</summary>
+    </key>
+    <key name="new-note-from-clipboard" type="as">
+      <default>['&lt;Control&gt;&lt;Alt&gt;v']</default>
+      <summary>Criar uma nota com o conteúdo copiado</summary>
+    </key>
+    <key name="toggle-notes" type="as">
+      <default>['&lt;Control&gt;&lt;Alt&gt;h']</default>
+      <summary>Mostrar ou ocultar todas as notas</summary>
+    </key>
+    <key name="open-central" type="as">
+      <default>['&lt;Control&gt;&lt;Alt&gt;m']</default>
+      <summary>Abrir a central de notas</summary>
+    </key>
+    <key name="show-indicator" type="b">
+      <default>true</default>
+      <summary>Mostrar o indicador na barra superior</summary>
+    </key>
+  </schema>
+</schemalist>
