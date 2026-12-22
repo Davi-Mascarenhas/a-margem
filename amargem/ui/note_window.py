@@ -75,12 +75,15 @@ class NoteWindow(Gtk.ApplicationWindow):
         for popover in (self._appearance, self._menu):
             popover.connect("show", lambda _p: self._count_popover(1))
             popover.connect("closed", lambda _p: self._count_popover(-1))
-        controls = Gtk.Box(css_classes=["note-controls"], valign=Gtk.Align.CENTER)
+        controls = Gtk.Box(valign=Gtk.Align.CENTER)
         for widget in (self._preview, self._copy, appearance, more, self._collapse, close):
             controls.append(widget)
         header = Gtk.Box(spacing=4, css_classes=["note-header"])
         header.append(self._title)
-        header.append(controls)
+        # Fora de uso, os controles não ocupam espaço: o título aproveita a largura toda.
+        self._controls = Gtk.Revealer(
+            child=controls, transition_type=Gtk.RevealerTransitionType.SLIDE_LEFT)
+        header.append(self._controls)
         self.set_titlebar(Gtk.WindowHandle(child=header))
 
         self._content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
@@ -197,6 +200,8 @@ class NoteWindow(Gtk.ApplicationWindow):
             return
         collapsed = self.note.is_collapsed
         self.note = self.notebook.get(note_id)
+        if self.note.is_collapsed and not collapsed:
+            self.set_focus(None)  # Senão o foco passaria ao título e o deixaria selecionado.
         self.show_note()
         if collapsed != self.note.is_collapsed:
             self.set_default_size(
@@ -215,6 +220,8 @@ class NoteWindow(Gtk.ApplicationWindow):
         if hovered is not None:
             self._hovered = hovered
         (self.add_css_class if self._active else self.remove_css_class)("active")
+        self._controls.set_transition_duration(130 if self.app.config["animations"] else 0)
+        self._controls.set_reveal_child(self._active)
         self._title.set_placeholder_text(_("Sem título") if self._active else "")
 
     def _on_resized(self, *_args: object) -> None:
