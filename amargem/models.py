@@ -120,7 +120,7 @@ class Note:
     reminder_repeat: str = "none"
     reminder_day: int = 0
     reminder_snooze: str = ""
-    reminder_done: bool = False
+    reminder_fired: bool = False
     linked_path: str = ""
     created_at: float = field(default_factory=now)
     updated_at: float = field(default_factory=now)
@@ -131,7 +131,7 @@ class Note:
         """Próximo disparo efetivo, considerando um adiamento em andamento."""
         if self.reminder_snooze:
             return self.reminder_snooze
-        return "" if self.reminder_done else self.reminder_at
+        return "" if self.reminder_fired else self.reminder_at
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -149,7 +149,7 @@ _CHOICES = {
     "font_family": FONTS,
     "reminder_repeat": REPEATS,
 }
-_BOOLEANS = {name for name in FIELD_NAMES if name.startswith("is_")} | {"reminder_done"}
+_BOOLEANS = {name for name in FIELD_NAMES if name.startswith("is_")} | {"reminder_fired"}
 _TEXTS = {"title", "body", "monitor_connector", "linked_path", "id"}
 _DATES = {"reminder_at", "reminder_snooze"}
 
@@ -218,6 +218,12 @@ def clean_data(value: Any) -> dict[str, Any]:
             ]
             for entry in result[name]:
                 entry["id"] = entry["id"] or new_id()[:12]
+    if "links" in result:
+        from .content import normalize_url
+
+        result["links"] = [
+            {**link, "url": normalize_url(link["url"])} for link in result["links"] if link["url"]
+        ]
     if result.get("terminal_color"):
         result["terminal_color"] = normalize_color(result["terminal_color"])
     if result.get("target"):

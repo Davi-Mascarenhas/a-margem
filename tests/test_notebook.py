@@ -140,6 +140,13 @@ class NotebookTest(NotebookTestCase):
         link = self.notebook.create_from_text("https://exemplo.org")
         self.assertEqual(link.data["links"][0]["url"], "https://exemplo.org")
 
+    def test_links_are_normalized_and_unsafe_ones_refused(self):
+        note = self.notebook.create("links", data={"links": [{"title": "", "url": "gnome.org"}]})
+        self.assertEqual(note.data["links"][0]["url"], "https://gnome.org")
+        with self.assertRaises(ValueError):
+            self.notebook.set_data(note.id, links=[{"title": "", "url": "javascript:x"}])
+        self.assertEqual(len(self.notebook.get(note.id).data["links"]), 1)
+
     def test_images_keep_proportion_and_are_cleaned_with_the_note(self):
         note = self.notebook.create_image(PNG)
         self.assertEqual((note.data["width"], note.data["height"]), (4, 2))
@@ -220,4 +227,12 @@ class NotebookReminderTest(NotebookTestCase):
         self.notebook.set_reminder(note.id, datetime.now() - timedelta(minutes=1))
         self.assertTrue(self.notebook.snooze(note.id).reminder_due)
         finished = self.notebook.finish_reminder(note.id)
-        self.assertEqual((finished.reminder_due, finished.reminder_done), ("", True))
+        self.assertEqual((finished.reminder_due, finished.reminder_at), ("", ""))
+
+    def test_single_reminder_waits_for_the_user_after_firing(self):
+        note = self.notebook.create()
+        self.notebook.set_reminder(note.id, datetime.now() - timedelta(minutes=1))
+        self.notebook.check_reminders()
+        waiting = self.notebook.get(note.id)
+        self.assertTrue(waiting.reminder_fired and waiting.reminder_at)
+        self.assertEqual([n.id for n in self.notebook.query("reminders")], [note.id])
