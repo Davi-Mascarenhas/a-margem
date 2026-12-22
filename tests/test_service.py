@@ -54,7 +54,10 @@ class ServiceTest(NotebookTestCase):
 
     def disconnect(self):
         self.service.close()
-        self.client.close_sync()
+        try:
+            self.client.close_sync()
+        except GLib.Error:
+            pass  # O outro lado já tinha fechado a conexão.
         self.server.stop()
 
     def wait(self, condition):
