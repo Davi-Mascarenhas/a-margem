@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "a-margem"
+dynamic = ["version"]
+description = "Pequenas anotações para grandes ideias."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Davi Mascarenhas" }]
+dependencies = ["PyGObject>=3.48"]
+
+[project.scripts]
+a-margem = "amargem.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/Davi-Mascarenhas/a-margem"
+
+[tool.setuptools]
+packages = ["amargem", "amargem.ui"]
+
+[tool.setuptools.package-data]
+"amargem.ui" = ["*.css"]
+
+[tool.setuptools.dynamic]
+version = { attr = "amargem.__version__" }

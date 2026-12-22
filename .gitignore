@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.egg-info/
+*.deb
+*.sqlite3*
+gschemas.compiled
+.claude/
+.ao/
+.idea/
+.vscode/
