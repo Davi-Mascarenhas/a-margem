@@ -12,6 +12,7 @@ from ..i18n import _, ngettext
 from ..models import REPEAT_LABELS, REPEATS, Note, clean_tags
 from ..notebook import Notebook
 from ..palette import COLOR_NAMES
+from .modal import AuxiliaryWindow
 from .pickers import DateTimePicker
 
 Report = Callable[[str], None]
@@ -142,9 +143,10 @@ def save_template(parent: Gtk.Widget, notebook: Notebook, note_id: str, report: 
     )
 
 
-class ReminderDialog(Adw.Dialog):
-    def __init__(self, notebook: Notebook, note_id: str):
-        super().__init__(title=_("Lembrete"), content_width=340)
+class ReminderDialog(AuxiliaryWindow):
+    def __init__(self, parent: Gtk.Widget, notebook: Notebook, note_id: str):
+        super().__init__(parent, title=_("Lembrete"), default_width=420, default_height=500,
+                         width_request=360, height_request=300)
         self._notebook, self._note_id = notebook, note_id
         note = notebook.get(note_id)
         self._picker = DateTimePicker()
@@ -156,7 +158,7 @@ class ReminderDialog(Adw.Dialog):
         self._repeat.set_selected(REPEATS.index(note.reminder_repeat))
         self._warning = Gtk.Label(label=_("Escolha um horário no futuro."), visible=False,
                                   css_classes=["error", "caption"])
-        presets = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER, homogeneous=True)
+        presets = Adw.WrapBox(child_spacing=6, line_spacing=6, align=0.5)
         now = datetime.now()
         tomorrow = (now + timedelta(days=1)).replace(hour=9, minute=0)
         for label, moment in (
@@ -185,9 +187,11 @@ class ReminderDialog(Adw.Dialog):
             remove = Gtk.Button(label=_("Remover lembrete"), css_classes=["flat", "error"])
             remove.connect("clicked", self._remove)
             content.append(remove)
-        view = Adw.ToolbarView(content=content)
+        view = Adw.ToolbarView(content=Gtk.ScrolledWindow(
+            child=Adw.Clamp(child=content, maximum_size=420),
+            hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True))
         view.add_top_bar(header)
-        self.set_child(view)
+        self.set_content(view)
         self.set_default_widget(confirm)
 
     def _use_preset(self, _button: Gtk.Button, moment: datetime) -> None:
@@ -209,11 +213,12 @@ class ReminderDialog(Adw.Dialog):
         self.close()
 
 
-class HistoryDialog(Adw.Dialog):
+class HistoryDialog(AuxiliaryWindow):
     """Versões anteriores de uma nota, da mais recente para a mais antiga."""
 
-    def __init__(self, notebook: Notebook, note_id: str):
-        super().__init__(title=_("Histórico"), content_width=440, content_height=480)
+    def __init__(self, parent: Gtk.Widget, notebook: Notebook, note_id: str):
+        super().__init__(parent, title=_("Histórico"), default_width=460, default_height=500,
+                         width_request=360, height_request=300)
         notebook.flush()
         self._notebook, self._note_id = notebook, note_id
         page = Adw.PreferencesPage()
@@ -242,7 +247,7 @@ class HistoryDialog(Adw.Dialog):
         page.add(group)
         view = Adw.ToolbarView(content=page)
         view.add_top_bar(Adw.HeaderBar())
-        self.set_child(view)
+        self.set_content(view)
 
     def _restore(self, _button: Gtk.Button, seq: int) -> None:
         self._notebook.restore_revision(self._note_id, seq)

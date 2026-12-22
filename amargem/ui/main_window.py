@@ -322,8 +322,8 @@ class MainWindow(Adw.ApplicationWindow):
             "favorite": lambda ids: self._toggle(ids, "is_favorite"),
             "pin": lambda ids: self._toggle(ids, "is_pinned"),
             "tags": lambda ids: dialogs.edit_tags(self, self.notebook, ids),
-            "reminder": lambda ids: dialogs.ReminderDialog(self.notebook, ids[0]).present(self),
-            "history": lambda ids: dialogs.HistoryDialog(self.notebook, ids[0]).present(self),
+            "reminder": lambda ids: dialogs.ReminderDialog(self, self.notebook, ids[0]).present(),
+            "history": lambda ids: dialogs.HistoryDialog(self, self.notebook, ids[0]).present(),
             "duplicate": self._duplicate,
             "export": lambda ids: dialogs.export_notes(
                 self, [self.notebook.get(note_id) for note_id in ids], self.toast),

@@ -272,7 +272,7 @@ class NoteWindow(Gtk.ApplicationWindow):
         self.toast(_("Conteúdo copiado"))
 
     def _edit_reminder(self) -> None:
-        dialogs.ReminderDialog(self.notebook, self.note.id).present(self)
+        dialogs.ReminderDialog(self, self.notebook, self.note.id).present()
 
     def _on_key(self, _controller, value: int, _code: int, state: Gdk.ModifierType) -> bool:
         control = state & Gdk.ModifierType.CONTROL_MASK
@@ -306,7 +306,7 @@ class NoteWindow(Gtk.ApplicationWindow):
             "copy": self._copy_content,
             "tags": lambda: dialogs.edit_tags(self, self.notebook, [self.note.id]),
             "reminder": self._edit_reminder,
-            "history": lambda: dialogs.HistoryDialog(self.notebook, self.note.id).present(self),
+            "history": lambda: dialogs.HistoryDialog(self, self.notebook, self.note.id).present(),
             "export": lambda: dialogs.export_notes(
                 self, [self.notebook.get(self.note.id)], self.toast),
             "template": lambda: dialogs.save_template(
