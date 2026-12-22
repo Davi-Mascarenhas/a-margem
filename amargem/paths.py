@@ -67,3 +67,9 @@ def autostart_path() -> Path:
 def _private(path: Path) -> Path:
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     return path
+
+
+def icon_dirs() -> list[Path]:
+    """Ícones próprios da interface e, ao executar do repositório, o do aplicativo."""
+    package = Path(__file__).resolve().parent
+    return [path for path in (package / "icons", package.parent / "data" / "icons") if path.is_dir()]
