@@ -64,7 +64,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.notebook = app.notebook
         self.config = app.config
         super().__init__(
-            application=app, title=APP_NAME, width_request=360, height_request=320,
+            application=app, title=APP_NAME, width_request=400, height_request=320,
             default_width=self.config["window_width"],
             default_height=self.config["window_height"],
         )
@@ -72,6 +72,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._section, self._tag = "all", ""
         self._kind, self._color = "", ""
         self._items: dict[str, NoteItem] = {}
+        self._undo: Callable[[], None] | None = None
         self._refresh_source = 0
         self._tag_names: list[str] = []
         self._preferences: Any = None
@@ -92,7 +93,8 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _build(self) -> None:
         self._split = Adw.NavigationSplitView(
-            min_sidebar_width=210, max_sidebar_width=250, sidebar_width_fraction=0.22
+            min_sidebar_width=210, max_sidebar_width=250, sidebar_width_fraction=0.22,
+            show_content=True,
         )
         self._split.set_sidebar(Adw.NavigationPage(title=APP_NAME, child=self._build_sidebar()))
         self._split.set_content(Adw.NavigationPage(title=_("Notas"), child=self._build_content()))
@@ -100,6 +102,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.set_content(self.toasts)
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 720sp"))
         narrow.add_setter(self._split, "collapsed", True)
+        # Em janelas estreitas, estas opções continuam no menu.
+        for widget in (self._layout_button, self._hide_button, self._select_everything,
+                       self._selected_label):
+            narrow.add_setter(widget, "visible", False)
         self.add_breakpoint(narrow)
 
     def _build_sidebar(self) -> Gtk.Widget:
@@ -152,6 +158,8 @@ class MainWindow(Adw.ApplicationWindow):
             order.append(label, f"win.sort::{key}")
         menu.append_section(_("Ordenar por"), order)
         more = Gio.Menu()
+        more.append(_("Alternar entre grade e lista"), "win.toggle-layout")
+        more.append(_("Mostrar ou ocultar notas"), "app.toggle-notes")
         more.append(_("Selecionar notas"), "win.select")
         more.append(_("Trazer notas para a tela"), "win.rearrange")
         more.append(_("Importar…"), "win.import")
@@ -251,6 +259,7 @@ class MainWindow(Adw.ApplicationWindow):
         bar = Gtk.ActionBar()
         self._selected_label = Gtk.Label(css_classes=["heading"])
         everything = Gtk.Button(label=_("Selecionar todas"), css_classes=["flat"])
+        self._select_everything = everything
         everything.connect("clicked", lambda _button: self._select_all())
         done = Gtk.Button(label=_("Concluir"), css_classes=["flat"])
         done.connect("clicked", lambda _button: self.stop_selecting())
@@ -380,15 +389,17 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _offer_undo(self, message: str, ids: list[str], undo: Callable[[], None]) -> None:
         self._undo = undo
-        self.toasts.add_toast(Adw.Toast(
+        self._undo_toast = Adw.Toast(
             title=message.format(count=len(ids)), button_label=_("Desfazer"),
             action_name="win.undo", timeout=6,
-        ))
+        )
+        self.toasts.add_toast(self._undo_toast)
 
     def _undo_last(self) -> None:
-        undo, self._undo = getattr(self, "_undo", None), None
+        undo, self._undo = self._undo, None
         if undo:
             undo()
+            self._undo_toast.dismiss()
 
     def toggle_favorite(self, item: NoteItem) -> None:
         self._toggle([item.note.id], "is_favorite")

@@ -81,7 +81,7 @@ class ColorPicker(Gtk.Box):
         self._current = color
         for code, button in self._buttons.items():
             (button.add_css_class if code == color else button.remove_css_class)("selected")
-        known = color in self._buttons
+        known = not color or color in self._buttons
         (self._custom.remove_css_class if known else self._custom.add_css_class)("selected")
 
 
