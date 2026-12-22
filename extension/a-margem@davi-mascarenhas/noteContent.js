@@ -8,6 +8,9 @@ import {focusEnd, iconButton, paintEntry, scrollView, textEntry, verticalBox} fr
 
 const SAFE_URL = /^(https?|mailto|ftp|sftp|tel|geo|magnet):/i;
 
+// Translúcido para o caractere sob o bloco continuar legível.
+const BLOCK_CARET = 'caret-color: rgba(230, 212, 183, 0.45);';
+
 const newId = () => GLib.uuid_string_random().replaceAll('-', '').slice(0, 12);
 
 export function createContent(owner) {
@@ -62,8 +65,10 @@ class TextContent {
     }
 
     update(note) {
-        paintEntry(this._entry, note.look);
         const text = this._entry.clutter_text;
+        const block = note.style === 'terminal' && note.data.block_cursor !== false;
+        paintEntry(this._entry, note.look, block ? BLOCK_CARET : '');
+        text.cursor_size = block ? Math.max(6, Math.round(note.font_size * 0.6)) : -1;
         const align = {center: 1, right: 2}[note.align] ?? 0;
         if (text.line_alignment !== align)
             text.line_alignment = align;
