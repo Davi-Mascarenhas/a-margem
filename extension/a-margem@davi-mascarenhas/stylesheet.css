@@ -1,0 +1,41 @@
+.a-margem-note { border-radius: 12px; }
+.a-margem-note.paper, .a-margem-note.terminal { box-shadow: 0 3px 12px 0 rgba(0, 0, 0, 0.22); }
+.a-margem-note.terminal { border-radius: 8px; }
+/* O desfoque do Shell é retangular; cantos quase retos evitam sobras fora da borda. */
+.a-margem-note.glass { border-radius: 3px; }
+
+.a-margem-header { height: 26px; padding: 7px 8px 0 14px; spacing: 2px; }
+.a-margem-title { font-weight: 700; }
+.a-margem-body { padding: 4px 14px 14px 14px; spacing: 6px; }
+.a-margem-rows { spacing: 2px; }
+.a-margem-row { spacing: 8px; }
+.a-margem-footer { spacing: 6px; padding: 0 14px 12px 14px; }
+
+.a-margem-entry, .a-margem-entry:hover, .a-margem-entry:focus {
+  background-color: transparent; background-image: none; border: none; box-shadow: none;
+  border-radius: 0; padding: 0; margin: 0; min-height: 0; min-width: 0; width: auto;
+  transition-duration: 0;
+}
+
+.a-margem-button { padding: 4px; border-radius: 6px; background-color: transparent; }
+.a-margem-button:hover, .a-margem-button:focus { background-color: rgba(128, 128, 128, 0.22); }
+.a-margem-button:active { background-color: rgba(128, 128, 128, 0.34); }
+.a-margem-icon { icon-size: 14px; }
+
+.a-margem-check { width: 15px; height: 15px; border-radius: 4px; border-width: 1px; padding: 0; margin-top: 2px; }
+.a-margem-check-icon { icon-size: 11px; }
+.a-margem-progress { height: 3px; border-radius: 2px; background-color: rgba(128, 128, 128, 0.25); }
+.a-margem-link { padding: 5px 7px; border-radius: 7px; }
+.a-margem-link:hover, .a-margem-link:focus { background-color: rgba(128, 128, 128, 0.18); }
+.a-margem-chip { padding: 3px 8px; border-radius: 7px; background-color: rgba(128, 128, 128, 0.16); }
+.a-margem-chip:hover, .a-margem-chip:focus { background-color: rgba(128, 128, 128, 0.3); }
+.a-margem-units { spacing: 18px; }
+.a-margem-unit-number { font-weight: 300; }
+.a-margem-image { background-size: contain; border-radius: 6px; }
+
+.a-margem-grip { width: 14px; height: 14px; }
+
+.a-margem-swatches { spacing: 7px; padding: 6px 14px 8px 14px; }
+.a-margem-swatch { width: 20px; height: 20px; border-radius: 10px; border: 1px solid rgba(128, 128, 128, 0.45); }
+.a-margem-swatch:hover, .a-margem-swatch:focus { border: 2px solid rgba(128, 128, 128, 0.9); }
+.a-margem-swatch.selected { border: 2px solid -st-accent-color; }
