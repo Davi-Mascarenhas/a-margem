@@ -229,12 +229,12 @@ class CentralTest(InterfaceTestCase):
         dialog.force_close()
 
     def test_onboarding_is_remembered(self):
-        from amargem.ui.onboarding import OnboardingDialog
+        from amargem.ui.onboarding import OnboardingWindow
 
         self.notebook.config["onboarding_done"] = False
-        dialog = OnboardingDialog(self.central())
+        dialog = OnboardingWindow(self.central())
         self.assertEqual(len(dialog._pages), 5)
-        dialog.emit("closed")
+        dialog.emit("close-request")
         self.assertTrue(self.notebook.config["onboarding_done"])
 
 

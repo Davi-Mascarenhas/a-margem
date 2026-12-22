@@ -830,9 +830,10 @@ class MainWindow(Adw.ApplicationWindow):
         self._preferences = None
 
     def _show_onboarding(self) -> bool:
-        from .onboarding import OnboardingDialog
+        from .onboarding import OnboardingWindow
 
-        OnboardingDialog(self).present(self)
+        if not self._closed:
+            OnboardingWindow(self).present()
         return GLib.SOURCE_REMOVE
 
     # Extensão
