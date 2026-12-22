@@ -13,8 +13,9 @@ from ..models import (
     STYLE_LABELS, STYLES,
 )
 from . import dialogs
-from .appearance import FONT_LABELS
+from .appearance import COLOR_HINTS, FONT_LABELS
 from .integration import ExtensionRow
+from .modal import AuxiliaryWindow
 from .pickers import ColorPicker
 
 if TYPE_CHECKING:
@@ -91,15 +92,65 @@ class ShortcutDialog(Adw.AlertDialog):
         self.close()
 
 
-class PreferencesDialog(Adw.PreferencesDialog):
+class PreferencesWindow(AuxiliaryWindow):
+    """Categorias ao lado, como nas Configurações do GNOME; em janelas estreitas, uma de cada vez."""
+
     def __init__(self, central: "MainWindow"):
-        super().__init__(title=_("Configurações"), content_width=820, content_height=640,
-                         search_enabled=True)
+        # Sem bloqueio: as notas em janelas continuam editáveis com as configurações abertas.
+        super().__init__(central, modal=False, title=_("Configurações"), default_width=820,
+                         default_height=620, width_request=400, height_request=360)
         self.central = central
         self.app, self.config, self.notebook = central.app, central.config, central.notebook
+        self._build()
         for page in (self._general(), self._appearance(), self._desktop(), self._integrations(),
                      self._data(), self._about()):
-            self.add(page)
+            self._add(page)
+        self.show_page("general")
+
+    def _build(self) -> None:
+        self._stack = Gtk.Stack(
+            transition_type=Gtk.StackTransitionType.CROSSFADE,
+            transition_duration=120 if self.config["animations"] else 0,
+        )
+        self._categories = Gtk.ListBox(css_classes=["navigation-sidebar", "central-sidebar"])
+        self._categories.connect("row-selected", self._category_selected)
+        self._categories.connect("row-activated", lambda *_args: self._split.set_show_content(True))
+        sidebar = Adw.ToolbarView(content=Gtk.ScrolledWindow(
+            child=self._categories, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        sidebar.add_top_bar(Adw.HeaderBar())
+        self._toasts = Adw.ToastOverlay(child=self._stack)
+        content = Adw.ToolbarView(content=self._toasts)
+        content.add_top_bar(Adw.HeaderBar())
+        self._content = Adw.NavigationPage(title=self.get_title(), child=content)
+        self._split = Adw.NavigationSplitView(
+            sidebar=Adw.NavigationPage(title=self.get_title(), child=sidebar),
+            content=self._content, show_content=True,
+            min_sidebar_width=210, max_sidebar_width=250, sidebar_width_fraction=0.28,
+        )
+        self.set_content(self._split)
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 640sp"))
+        narrow.add_setter(self._split, "collapsed", True)
+        self.add_breakpoint(narrow)
+
+    def _add(self, page: Adw.PreferencesPage) -> None:
+        self._stack.add_named(page, page.get_name())
+        label = Gtk.Box(spacing=11, margin_start=6, margin_end=6)
+        label.append(Gtk.Image(icon_name=page.get_icon_name()))
+        label.append(Gtk.Label(label=page.get_title(), xalign=0, hexpand=True))
+        self._categories.append(Gtk.ListBoxRow(child=label, name=page.get_name()))
+
+    def _category_selected(self, _list: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
+        if row:
+            self._stack.set_visible_child_name(row.get_name())
+            self._content.set_title(self._stack.get_visible_child().get_title())
+
+    def show_page(self, name: str) -> None:
+        index = 0
+        while row := self._categories.get_row_at_index(index):
+            if row.get_name() == name:
+                self._categories.select_row(row)
+                self._split.set_show_content(True)
+            index += 1
 
     # Peças
 
@@ -120,6 +171,10 @@ class PreferencesDialog(Adw.PreferencesDialog):
     def _switch(self, name: str, title: str, subtitle: str = "") -> Adw.SwitchRow:
         row = Adw.SwitchRow(title=title, subtitle=subtitle, active=self.config[name])
         row.connect("notify::active", lambda row, _p: self.config.update({name: row.get_active()}))
+        # A central e os atalhos também mudam estas opções enquanto a janela está aberta.
+        stop = self.config.connect(
+            lambda changed: changed == name and row.set_active(self.config[name]))
+        self.connect("destroy", lambda _window: stop())
         return row
 
     def _choice(self, name: str, title: str, options: dict[str, str],
@@ -158,10 +213,10 @@ class PreferencesDialog(Adw.PreferencesDialog):
         return row
 
     def _open(self, url: str) -> None:
-        Gtk.UriLauncher.new(url).launch(self.central, None, None)
+        Gtk.UriLauncher.new(url).launch(self, None, None)
 
     def toast(self, message: str) -> None:
-        self.add_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=4))
+        self._toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=4))
 
     # Geral
 
@@ -268,7 +323,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         opacity = Gtk.Scale.new_with_range(
             Gtk.Orientation.HORIZONTAL, round(MIN_OPACITY * 100), 100, 5)
         opacity.set_value(self.config["default_opacity"] * 100)
-        opacity.set_size_request(200, -1)
+        opacity.set_size_request(170, -1)
         opacity.set_draw_value(True)
         opacity.set_value_pos(Gtk.PositionType.LEFT)
         opacity.set_format_value_func(lambda _scale, value: f"{round(value)}%")
@@ -276,13 +331,6 @@ class PreferencesDialog(Adw.PreferencesDialog):
             {"default_opacity": scale.get_value() / 100}))
         opacity_row = Adw.ActionRow(title=_("Opacidade"))
         opacity_row.add_suffix(opacity)
-        colors = ColorPicker(lambda color: (self.config.update({"default_color": color}),
-                                            colors.select(color)))
-        colors.select(self.config["default_color"])
-        colors.set_margin_top(10)
-        colors.set_margin_bottom(10)
-        color_row = Adw.ActionRow(title=_("Cor"))
-        color_row.add_suffix(colors)
         return self._page(
             "appearance", _("Aparência"), "applications-graphics-symbolic",
             self._group(
@@ -297,12 +345,39 @@ class PreferencesDialog(Adw.PreferencesDialog):
             self._group(
                 _("Padrão das novas notas"),
                 self._choice("default_style", _("Estilo"), {s: STYLE_LABELS[s] for s in STYLES}),
-                color_row, opacity_row,
+                self._color_row(), opacity_row,
                 self._choice("default_font", _("Fonte"), {f: FONT_LABELS[f] for f in FONTS}),
                 self._number("default_font_size", _("Tamanho"), MIN_FONT, MAX_FONT),
                 description=_("As notas existentes não mudam."),
             ),
         )
+
+    def _color_row(self) -> Adw.PreferencesRow:
+        hint = Gtk.Label(xalign=0, wrap=True, css_classes=["caption", "dim-label"])
+        colors = ColorPicker(lambda color: self.config.update({"default_color": color}))
+        colors.set_valign(Gtk.Align.CENTER)
+
+        def show(name: str) -> None:
+            if name in ("default_color", "default_style"):
+                style = self.config["default_style"]
+                colors.select(self.config["default_color"])
+                colors.set_style(style)
+                hint.set_label(COLOR_HINTS.get(style, ""))
+                hint.set_visible(style in COLOR_HINTS)
+
+        show("default_color")
+        stop = self.config.connect(show)
+        self.connect("destroy", lambda _window: stop())
+        row = Adw.PreferencesRow(title=_("Cor inicial"), activatable=False)
+        labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True,
+                         valign=Gtk.Align.CENTER)
+        labels.append(Gtk.Label(label=row.get_title(), xalign=0, wrap=True))
+        labels.append(hint)
+        box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=12, margin_end=8)
+        box.append(labels)
+        box.append(colors)
+        row.set_child(box)
+        return row
 
     # Área de trabalho
 
@@ -434,7 +509,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
             _("Lixeira"), "", _("Esvaziar…"), self._empty_trash, "destructive-action")
         self._show_trash()
         handler = self.notebook.connect("note-removed", lambda *_args: self._show_trash())
-        self.connect("closed", lambda _dialog: self.notebook.disconnect(handler))
+        self.connect("destroy", lambda _window: self.notebook.disconnect(handler))
         return self._page(
             "data", _("Dados"), "drive-harddisk-symbolic",
             self._group(
@@ -465,7 +540,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self._trash_row.set_sensitive(count > 0)
 
     def _empty_trash(self) -> None:
-        dialogs.confirm_purge(self.central, self.notebook,
+        dialogs.confirm_purge(self, self.notebook,
                               [note.id for note in self.notebook.query("trash")])
 
     def _create_backup(self) -> None:
@@ -477,11 +552,11 @@ class PreferencesDialog(Adw.PreferencesDialog):
             else:
                 self.toast(_("Backup salvo em {name}").format(name=path.name))
 
-        dialogs.save_file(self.central, _("Criar backup"), exchange.default_backup_name(),
+        dialogs.save_file(self, _("Criar backup"), exchange.default_backup_name(),
                           [dialogs.file_filter(_("Backup do À Margem"), "zip")], write)
 
     def _choose_backup(self) -> None:
-        dialogs.open_files(self.central, _("Restaurar backup"),
+        dialogs.open_files(self, _("Restaurar backup"),
                            [dialogs.file_filter(_("Backup do À Margem"), "zip")],
                            lambda files: self.confirm_restore(files[0]))
 
@@ -517,7 +592,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self.toast(_("Backup restaurado"))
 
     def _import(self) -> None:
-        dialogs.open_files(self.central, _("Importar"), [
+        dialogs.open_files(self, _("Importar"), [
             dialogs.file_filter(_("Texto, Markdown ou JSON"), "txt", "md", "markdown", "json"),
         ], self._import_files, multiple=True)
 
@@ -528,7 +603,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
     def _export_file(self) -> None:
         notes = self.notebook.query("all")
         if notes:
-            dialogs.export_notes(self.central, notes, self.toast)
+            dialogs.export_notes(self, notes, self.toast)
         else:
             self.toast(_("Não há notas para exportar."))
 
@@ -548,7 +623,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
             self.toast(ngettext("{count} arquivo criado", "{count} arquivos criados", len(files))
                        .format(count=len(files)))
 
-        dialog.select_folder(self.central, None, finished)
+        dialog.select_folder(self, None, finished)
 
     # Sobre
 

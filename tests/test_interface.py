@@ -218,15 +218,64 @@ class CentralTest(InterfaceTestCase):
                         widget.unbind()
 
     def test_preferences_write_the_configuration(self):
-        from amargem.ui.preferences import PreferencesDialog
+        from amargem.ui.preferences import PreferencesWindow
 
-        dialog = PreferencesDialog(self.central())
+        dialog = PreferencesWindow(self.central())
         rows = {row.get_title(): row for row in descendants(dialog._appearance(), Adw.PreferencesRow)}
         rows["Animações"].set_active(False)
         rows["Tema"].set_selected(2)
         self.assertFalse(self.notebook.config["animations"])
         self.assertEqual(self.notebook.config["theme"], "dark")
-        dialog.force_close()
+        dialog.destroy()
+
+    def test_preferences_sidebar_leads_to_every_category(self):
+        from amargem.ui.preferences import PreferencesWindow
+
+        dialog = PreferencesWindow(self.central())
+        self.addCleanup(dialog.destroy)
+        for name in ("general", "appearance", "desktop", "integrations", "data", "about"):
+            dialog.show_page(name)
+            page = dialog._stack.get_visible_child()
+            self.assertEqual((page.get_name(), page.get_title()),
+                             (name, dialog._content.get_title()))
+        self.notebook.config["notes_hidden"] = True
+        rows = {row.get_title(): row for row in descendants(dialog._stack, Adw.SwitchRow)}
+        self.assertTrue(rows["Modo apresentação"].get_active())
+
+    def test_banner_explains_why_notes_open_in_windows(self):
+        window = self.central()
+        for state in ("missing", "disabled", "waiting", "user_disabled", "relogin", "error"):
+            window._extension_state = state
+            window._show_extension()
+            self.assertTrue(window._extension_banner.get_revealed(), state)
+        self.assertEqual(window._extension_banner.get_button_label(), "Ver detalhes")
+        self.notebook.config["notes_hidden"] = True
+        self.assertFalse(window._extension_banner.get_revealed())
+        self.notebook.config["notes_hidden"] = False
+        self.assertTrue(window._extension_banner.get_revealed())
+        self.notebook.config["default_mode"] = "floating"
+        self.assertFalse(window._extension_banner.get_revealed())
+        self.notebook.create("text", display_mode="desktop")
+        window.refresh()
+        self.assertTrue(window._extension_banner.get_revealed())
+        window._extension_state = "active"
+        window._show_extension()
+        self.assertFalse(window._extension_banner.get_revealed())
+
+    def test_onboarding_turns_off_colors_the_style_does_not_use(self):
+        from amargem.ui.onboarding import OnboardingWindow
+
+        dialog = OnboardingWindow(self.central())
+        self.addCleanup(dialog.destroy)
+        for style, light, dark in (("paper", True, True), ("glass", True, True),
+                                   ("free", False, False), ("terminal", False, True)):
+            dialog._choose(default_style=style)
+            colors = dialog._colors._buttons
+            self.assertEqual((colors["#FFF0B8"].get_sensitive(),
+                              colors["#27292D"].get_sensitive()), (light, dark), style)
+            self.assertEqual(self.notebook.config["default_style"], style)
+        for _ in dialog._pages:
+            dialog._go(1)
 
     def test_onboarding_is_remembered(self):
         from amargem.ui.onboarding import OnboardingWindow

@@ -74,7 +74,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.notebook = app.notebook
         self.config = app.config
         super().__init__(
-            application=app, title=APP_NAME, width_request=400, height_request=320,
+            application=app, title=APP_NAME, width_request=420, height_request=320,
             default_width=self.config["window_width"],
             default_height=self.config["window_height"],
         )
@@ -817,16 +817,16 @@ class MainWindow(Adw.ApplicationWindow):
         dialog.present(self)
 
     def open_preferences(self, page: str = "") -> None:
-        from .preferences import PreferencesDialog
+        from .preferences import PreferencesWindow
 
         if self._preferences is None:
-            self._preferences = PreferencesDialog(self)
-            self._preferences.connect("closed", self._preferences_closed)
-            self._preferences.present(self)
+            self._preferences = PreferencesWindow(self)
+            self._preferences.connect("destroy", self._preferences_closed)
         if page:
-            self._preferences.set_visible_page_name(page)
+            self._preferences.show_page(page)
+        self._preferences.present()
 
-    def _preferences_closed(self, _dialog: Adw.Dialog) -> None:
+    def _preferences_closed(self, _window: Gtk.Window) -> None:
         self._preferences = None
 
     def _show_onboarding(self) -> bool:
