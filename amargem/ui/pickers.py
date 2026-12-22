@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from gi.repository import Gdk, Gio, GLib, Gtk
 
 from ..i18n import _
-from ..palette import COLORS
+from ..palette import COLORS, is_dark
 
 _swatches: Gtk.CssProvider | None = None
 
@@ -51,7 +51,10 @@ class ColorPicker(Gtk.Box):
         self._chosen = chosen
         self._current = COLORS[0][0]
         self._buttons: dict[str, Gtk.Button] = {}
-        grid = Gtk.Grid(row_spacing=10, column_spacing=10, halign=Gtk.Align.CENTER)
+        # A margem guarda o anel da cor escolhida, desenhado fora do botão.
+        grid = Gtk.Grid(row_spacing=10, column_spacing=10 if columns <= 6 else 8,
+                        halign=Gtk.Align.CENTER, margin_top=5, margin_bottom=5, margin_start=5,
+                        margin_end=5)
         for index, (code, name) in enumerate(COLORS):
             button = Gtk.Button(
                 css_classes=["swatch", f"c{code[1:]}"], tooltip_text=name,
@@ -83,6 +86,12 @@ class ColorPicker(Gtk.Box):
             (button.add_css_class if code == color else button.remove_css_class)("selected")
         known = not color or color in self._buttons
         (self._custom.remove_css_class if known else self._custom.add_css_class)("selected")
+
+    def set_style(self, style: str) -> None:
+        """Desliga as cores que o estilo não usa, para nenhuma parecer sem efeito."""
+        for code, button in self._buttons.items():
+            button.set_sensitive(style != "free" and (style != "terminal" or is_dark(code)))
+        self._custom.set_sensitive(style != "free")
 
 
 class DateTimePicker(Gtk.Box):

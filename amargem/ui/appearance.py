@@ -18,11 +18,17 @@ ALIGN_ICONS = {
 }
 
 
+COLOR_HINTS = {
+    "free": _("O estilo Livre não tem cor de fundo."),
+    "terminal": _("O estilo Terminal usa só fundos escuros."),
+}
+
+
 class Choice(Gtk.Box):
     """Botões ligados em que apenas um fica ativo."""
 
     def __init__(self, options: list[tuple[str, dict]], chosen: Callable[[str], None]):
-        super().__init__(css_classes=["linked"], homogeneous=True)
+        super().__init__(css_classes=["linked"])
         self._buttons: dict[str, Gtk.ToggleButton] = {}
         self._handlers: dict[str, int] = {}
         group = None
@@ -134,6 +140,7 @@ class AppearancePopover(Gtk.Popover):
         free, terminal = note.style == "free", note.style == "terminal"
         self._colors.select(note.color)
         self._colors.set_visible(not free)
+        self._colors.set_style(note.style)
         self._styles.select(note.style)
         self._fonts.set_selected(FONTS.index(note.font_family))
         self._fonts.set_sensitive(not terminal)

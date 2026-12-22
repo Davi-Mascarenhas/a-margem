@@ -51,7 +51,15 @@ window.note entry.plain, window.note entry.plain:focus-within {
 /* Seletores de cor */
 .swatch { min-width: 24px; min-height: 24px; padding: 0; border-radius: 12px; border: 1px solid alpha(currentColor, 0.18); box-shadow: none; }
 .swatch:hover { border-color: alpha(currentColor, 0.5); }
-.swatch:checked, .swatch.selected { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+/* Misturado à cor do texto para aparecer também no tema escuro. */
+.swatch:checked, .swatch.selected { outline: 2px solid color-mix(in srgb, var(--accent-color), currentColor 45%); outline-offset: 2px; }
+
+/* Prévia da apresentação: o fundo faz o papel da área de trabalho. */
+.sample-desk { background-color: #5F6F58; border-radius: 14px; padding: 22px; }
+.sample-desk.dark { background-color: #3A4437; }
+.sample-note.free { box-shadow: none; }
+.sample-note.free label { text-shadow: 0 1px 3px var(--note-shadow, transparent); }
+.sample-note.glass { border-radius: 6px; }
 
 /* Central */
 .central-sidebar row { min-height: 36px; border-radius: 8px; }

@@ -49,6 +49,11 @@ def luminance(color: str) -> float:
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
+def is_dark(color: str) -> bool:
+    """Escura o bastante para servir de fundo ao estilo Terminal."""
+    return luminance(color) < 0.12
+
+
 def contrast(first: str, second: str) -> float:
     lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
     return (lighter + 0.05) / (darker + 0.05)
@@ -86,7 +91,7 @@ def appearance(color: str, style: str, opacity: float, data: dict | None = None)
     data = data or {}
     if style == "terminal":
         # A cor da nota só vira o fundo do terminal quando for escura.
-        background = color if luminance(color) < 0.12 else TERMINAL_BACKGROUND
+        background = color if is_dark(color) else TERMINAL_BACKGROUND
         ink = data.get("terminal_color") or TERMINAL_FOREGROUND
         if contrast(ink, background) < MINIMUM_CONTRAST:
             ink = text_color(background)
