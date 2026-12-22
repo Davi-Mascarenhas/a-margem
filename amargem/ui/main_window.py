@@ -69,6 +69,7 @@ class MainWindow(Adw.ApplicationWindow):
             default_height=self.config["window_height"],
         )
         self.selecting = False
+        self._closed = False
         self._section, self._tag = "all", ""
         self._kind, self._color = "", ""
         self._items: dict[str, NoteItem] = {}
@@ -534,6 +535,8 @@ class MainWindow(Adw.ApplicationWindow):
         return GLib.SOURCE_REMOVE
 
     def refresh(self) -> None:
+        if self._closed:
+            return  # A pesquisa ainda pode avisar logo depois do fechamento.
         text = self.search.get_text().strip()
         notes = self.notebook.query(
             self._section, text, tag=self._tag, kind=self._kind, color=self._color,
@@ -846,6 +849,7 @@ class MainWindow(Adw.ApplicationWindow):
             self.refresh()
 
     def _on_close(self, _window: Gtk.Window) -> bool:
+        self._closed = True
         width, height = self.get_default_size()
         if not self.is_maximized():
             self.config.update({"window_width": width, "window_height": height})
