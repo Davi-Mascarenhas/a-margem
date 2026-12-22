@@ -26,6 +26,10 @@ class CaptionEntry(Gtk.Entry):
         )
         self._handler = self.connect("changed", lambda entry: changed(body=entry.get_text()))
 
+    def focus_end(self) -> None:
+        self.grab_focus_without_selecting()
+        self.set_position(-1)
+
     def show_text(self, text: str) -> None:
         if self.get_text() != text:
             with self.handler_block(self._handler):
@@ -138,7 +142,7 @@ class ImageEditor(Gtk.Box):
         self._caption.show_text(note.body)
 
     def focus(self) -> None:
-        self._caption.grab_focus_without_selecting()
+        self._caption.focus_end()
 
 
 class CountdownEditor(Gtk.Box):
@@ -226,4 +230,4 @@ class CountdownEditor(Gtk.Box):
         return datetime.now().replace(second=0, microsecond=20_000) + timedelta(minutes=1)
 
     def focus(self) -> None:
-        self._event.grab_focus_without_selecting()
+        self._event.focus_end()

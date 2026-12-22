@@ -190,7 +190,8 @@ class NoteCard(NoteView):
             hexpand=True,
             lines=PREVIEW_LINES, ellipsize=Pango.EllipsizeMode.END, valign=Gtk.Align.START,
         )
-        self._picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, vexpand=True)
+        self._picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, vexpand=True,
+                                    hexpand=True)
         self._picture.add_css_class("card-picture")
         self._icon = Gtk.Image(pixel_size=13)
         self._alarm = Gtk.Image(icon_name="alarm-symbolic", pixel_size=13)
