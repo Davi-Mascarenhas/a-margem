@@ -123,6 +123,41 @@ class NoteWindowTest(InterfaceTestCase):
         editor._confirm(None)
         self.assertEqual(self.notebook.get(note.id).data["links"][0]["url"], "https://gnome.org")
 
+    def test_dialogs_from_a_small_note_have_their_own_window(self):
+        from amargem.ui.dialogs import HistoryDialog, ReminderDialog
+
+        note = self.notebook.create("text", body="um", width=240, height=160)
+        window = self.window(note)
+        self.notebook.update(note.id, body="dois")
+        for kind in (ReminderDialog, HistoryDialog):
+            with self.subTest(kind=kind.__name__):
+                dialog = kind(window, self.notebook, note.id)
+                self.addCleanup(dialog.destroy)
+                self.assertIs(dialog.get_transient_for(), window)
+                self.assertTrue(dialog.get_modal())
+                self.assertGreaterEqual(dialog.get_default_size()[0], 400)
+                self.assertTrue(list(descendants(dialog, Gtk.ScrolledWindow)))
+
+    def test_tags_can_be_edited_from_a_small_note(self):
+        from amargem.ui import dialogs
+
+        note = self.notebook.create("text", width=240, height=160)
+        window = self.window(note)
+        shown = []
+        with mock.patch.object(Adw.AlertDialog, "present", lambda *args: shown.append(args)):
+            dialogs.edit_tags(window, self.notebook, [note.id])
+        (dialog, parent), = shown
+        self.assertIs(parent, window)
+        dialog.get_extra_child().set_text("casa, estudo")
+        dialog.emit("response", "save")
+        self.assertEqual(self.notebook.get(note.id).tags, ["casa", "estudo"])
+
+    def test_controls_leave_the_title_alone_until_needed(self):
+        window = self.window(self.notebook.create("markdown", title="Um título comprido"))
+        self.assertFalse(window._controls.get_reveal_child())
+        window._sync_active(hovered=True)
+        self.assertTrue(window._controls.get_reveal_child())
+
     def test_menu_mentions_entrelinhas_only_when_installed(self):
         from amargem.ui import note_window
 
