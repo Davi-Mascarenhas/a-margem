@@ -211,7 +211,9 @@ class Service:
         return self._created(self.notebook.create(**self._changes(values)))
 
     def _do_UpdateNote(self, note_id: str, changes: str) -> None:
-        self.notebook.update(note_id, **self._changes(changes))
+        # A extensão já esvaziou o que tinha a enviar: daqui em diante o texto é do aplicativo.
+        if not self.notebook.save(note_id, **self._changes(changes)):
+            raise OSError("gravação pendente")
 
     @staticmethod
     def _changes(text: str) -> dict[str, Any]:

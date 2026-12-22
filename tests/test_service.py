@@ -1,6 +1,8 @@
 import json
+import sqlite3
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 from gi.repository import Gio, GLib
 
@@ -138,6 +140,18 @@ class ServiceTest(NotebookTestCase):
                 self.call(method, signature, *values)
             self.assertEqual(Gio.dbus_error_get_remote_error(caught.exception), f"{ERROR}.{name}")
             self.assertNotIn("segredo", caught.exception.message)
+
+    def test_text_from_the_extension_survives_a_failed_save(self):
+        note = self.notebook.create(body="antes")
+        with mock.patch.object(
+            self.notebook.storage, "update", side_effect=sqlite3.OperationalError("disk full")
+        ), self.assertLogs("amargem"), self.assertRaises(GLib.Error) as caught:
+            self.call("UpdateNote", "(ss)", note.id, json.dumps({"body": "digitado"}))
+        self.assertEqual(Gio.dbus_error_get_remote_error(caught.exception), f"{ERROR}.Failed")
+        self.assertEqual(self.notebook.get(note.id).body, "digitado")
+        self.assertEqual(self.notebook.storage.get(note.id).body, "antes")
+        self.assertTrue(self.notebook.flush())
+        self.assertEqual(self.notebook.storage.get(note.id).body, "digitado")
 
     def test_without_extension_no_content_is_broadcast(self):
         self.notebook.create(body="privado")

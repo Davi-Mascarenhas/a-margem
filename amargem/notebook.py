@@ -177,7 +177,8 @@ class Notebook(GObject.Object):
 
     def edit(self, note_id: str, **changes: Any) -> None:
         """Agenda a gravação de uma edição contínua, como digitação."""
-        self._pending.setdefault(note_id, {}).update(clean_changes(changes))
+        cleaned = clean_changes(changes)
+        self._pending.setdefault(note_id, {}).update(cleaned)
         if self._save_source:
             GLib.source_remove(self._save_source)
         self._save_source = GLib.timeout_add(SAVE_DELAY, self._save_timeout)
@@ -201,6 +202,13 @@ class Notebook(GObject.Object):
             except Exception as error:  # Disco cheio, banco bloqueado etc.: nada pode se perder.
                 self._keep_unsaved(note_id, changes, error)
         return not self._pending
+
+    def save(self, note_id: str, **changes: Any) -> bool:
+        """Grava agora um texto vindo de fora; se falhar, ele fica pendente e será tentado de novo."""
+        self.get(note_id)  # Recusa notas inexistentes antes de guardar algo por elas.
+        self.edit(note_id, **changes)
+        self.flush()
+        return note_id not in self._pending
 
     def _keep_unsaved(self, note_id: str, changes: dict[str, Any], error: Exception) -> None:
         log.error("Falha ao salvar uma nota: %s", type(error).__name__)
