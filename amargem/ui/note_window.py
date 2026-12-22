@@ -105,8 +105,9 @@ class NoteWindow(Gtk.ApplicationWindow):
         button.connect("clicked", lambda _button: callback())
         return button
 
-    def _build_footer(self) -> Gtk.Box:
-        footer = Gtk.Box(spacing=6)
+    def _build_footer(self) -> Adw.WrapBox:
+        # Em notas estreitas, os botões passam para a linha de baixo.
+        footer = Adw.WrapBox(child_spacing=6, line_spacing=6)
         self._reminder = Gtk.Button(css_classes=["note-chip"], tooltip_text=_("Editar lembrete"))
         self._reminder.connect("clicked", lambda _button: self._edit_reminder())
         self._snooze = Gtk.Button(label=_("Adiar"), css_classes=["note-chip"],
