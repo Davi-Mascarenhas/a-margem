@@ -72,5 +72,5 @@ Ainda por fazer:
 ## Próximos passos
 
 1. Usar no dia a dia por algumas semanas e corrigir o que aparecer.
-2. Publicar a 0.1.0 depois de instalar e validar o pacote em uma sessão real.
+2. Validar a instalação do `.deb` e a extensão em uma sessão real.
 3. Combinar com o Entrelinhas o envio de trechos.

@@ -2,7 +2,7 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## 0.1.0 (em desenvolvimento)
+## 0.1.0 - 2026-12-22
 
 - Oito tipos de nota: texto, tarefas, lembrete, imagem, links, código, contagem regressiva e Markdown.
 - Estilos Papel, Vidro, Livre e Terminal, com contraste calculado para cada cor.
