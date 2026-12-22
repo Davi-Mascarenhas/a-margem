@@ -44,7 +44,7 @@ janelas GTK (amargem/ui) ──────────────────�
 | `amargem/ui/` | Central, janela de nota, diálogos e configurações |
 | `extension/` | Extensão do GNOME Shell |
 | `data/` | Ícones, `.desktop`, AppStream e serviços D-Bus |
-| `scripts/` | Instalação da extensão e pacote |
+| `scripts/` | Instalação local, extensão e pacote |
 | `tests/` | Testes automatizados |
 
 ## Comandos
@@ -53,6 +53,7 @@ janelas GTK (amargem/ui) ──────────────────�
 bin/a-margem                                # executar
 python3 -m unittest discover -s tests -v    # testar
 scripts/install-extension.sh                # extensão, só no usuário atual
+scripts/install-local.sh                    # aplicativo e extensão, sem sudo (--uninstall remove)
 scripts/build-deb.sh                        # pacote em dist/
 ```
 
@@ -120,6 +121,7 @@ Integração opcional, descrita em `docs/integracao-entrelinhas.md`. O repositó
 - SQLite com WAL e gravação síncrona: a segurança do texto vale os poucos milissegundos.
 - Histórico próprio por nota, igual na extensão e nas janelas; o desfazer do GTK fica desligado.
 - Pacote `.deb` em vez de Flatpak, por causa da extensão.
+- Na instalação local, o código fica em `~/.local/lib/a-margem`, separado das notas em `~/.local/share/a-margem`.
 
 ## Limitações e andamento
 

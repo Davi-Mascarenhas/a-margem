@@ -12,10 +12,13 @@ PACKAGED = Path("/usr/bin/a-margem")
 def command() -> str:
     if PACKAGED.is_file():
         return str(PACKAGED)
-    local = Path(__file__).resolve().parent.parent / "bin" / "a-margem"
-    found = local if local.is_file() else shutil.which("a-margem")
-    if found:
-        return _quote(str(found))
+    parents = Path(__file__).resolve().parents
+    # Repositório ou instalação local, em que o código fica em ~/.local/lib/a-margem.
+    for prefix in (parents[1], parents[3]):
+        if (prefix / "bin" / "a-margem").is_file():
+            return _quote(str(prefix / "bin" / "a-margem"))
+    if found := shutil.which("a-margem"):
+        return _quote(found)
     return f"{_quote(sys.executable)} -m amargem"
 
 

@@ -13,4 +13,4 @@ O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Histórico por nota, modelos, backup e restauração.
 - Importação e exportação em TXT, Markdown e JSON.
 - Notas vinculadas a arquivos e integração opcional com o Entrelinhas.
-- Pacote `.deb`.
+- Pacote `.deb` e instalação local, sem `sudo`.

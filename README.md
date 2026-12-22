@@ -22,9 +22,17 @@ Notas adesivas para a área de trabalho do GNOME. Ficam sobre o papel de parede,
 
 Requisitos: Python 3.12, GTK 4.16, Libadwaita 1.7 e PyGObject. A extensão foi validada no GNOME Shell 51.
 
+Baixe o pacote em [Releases](https://github.com/Davi-Mascarenhas/a-margem/releases) e instale:
+
 ```sh
-scripts/build-deb.sh
-sudo apt install ./dist/a-margem_0.1.0_all.deb
+sudo apt install ./a-margem_0.1.0_all.deb
+```
+
+Ou, a partir do repositório, instale só para o seu usuário, sem `sudo`:
+
+```sh
+scripts/install-local.sh
+scripts/install-local.sh --uninstall   # remove o programa e mantém as notas
 ```
 
 Abra o À Margem e ative a extensão na apresentação inicial ou em **Configurações > Área de trabalho**. No Wayland, o GNOME só reconhece uma extensão nova depois de sair da sessão e entrar de novo.
@@ -65,7 +73,7 @@ echo 'uma ideia' | a-margem --import-stdin
 - Notas e imagens: `~/.local/share/a-margem`
 - Configurações: `~/.config/a-margem`
 
-Remover o pacote não apaga nenhum dos dois.
+Remover o programa não apaga nenhum dos dois.
 
 ## Entrelinhas
 

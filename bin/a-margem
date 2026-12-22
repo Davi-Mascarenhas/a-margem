@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
-for candidate in (root, root / "share" / "a-margem"):
+for candidate in (root, root / "lib" / "a-margem", root / "share" / "a-margem"):
     if (candidate / "amargem" / "__init__.py").is_file():
         sys.path.insert(0, str(candidate))
         break

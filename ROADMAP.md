@@ -10,7 +10,7 @@ Atualizado em 22 de dezembro de 2026, na versão 0.1.0.
 - Central, configurações e apresentação inicial.
 - Lembretes, contagem regressiva, modelos, etiquetas, lixeira, backup, importação e exportação.
 - Integração com o Entrelinhas do lado do À Margem.
-- Pacote `.deb`, ícone, metadados AppStream e ativação por D-Bus.
+- Pacote `.deb`, instalação local sem `sudo`, ícone, metadados AppStream e ativação por D-Bus.
 
 ## Pendente
 
@@ -48,6 +48,7 @@ Feitos em 22 de dezembro de 2026, em um GNOME Shell 51 isolado, sem tela física
 - Lembrete com notificação, linha de comando e arquivo vinculado.
 - Entrelinhas representado por um executável de teste.
 - Conteúdo do `.deb` extraído e executado sem instalação.
+- Instalação local, atualização e remoção, com as notas preservadas.
 
 Medidas nesse ambiente:
 
