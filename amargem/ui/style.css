@@ -86,3 +86,7 @@ window.note entry.plain, window.note entry.plain:focus-within {
 .note-dot { min-width: 14px; min-height: 14px; border-radius: 7px; border: 1px solid alpha(currentColor, 0.2); }
 .tag { font-size: 0.8em; padding: 1px 7px; border-radius: 6px; background-color: alpha(currentColor, 0.1); }
 .serif-title { font-family: "Literata", "Noto Serif", "Liberation Serif", serif; font-weight: 500; }
+/* Os tamanhos padrão caem em frações de pixel nas quais o GTK apara o topo das maiúsculas. */
+.serif-title.title-1 { font-size: 18pt; }
+.serif-title.title-2 { font-size: 15pt; }
+.serif-title.title-3 { font-size: 13.5pt; }

@@ -12,6 +12,7 @@ O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Lembrete e histórico em janelas próprias, inteiras em qualquer tamanho de central.
 - Cores que o estilo escolhido não usa ficam desligadas, e o anel da cor escolhida não é mais cortado.
 - Título das notas ocupa a largura toda enquanto os controles estão ocultos.
+- Títulos com serifa não perdem mais o topo das letras.
 - Recolher uma nota não seleciona mais o título.
 - Estilo Livre: sem sombra no painel de aparência e com cartão mais leve na central.
 - A instalação local copia a extensão e deixa a ativação por conta do usuário.
