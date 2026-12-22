@@ -50,6 +50,50 @@ def extension_version(path: Path) -> str:
         return ""
 
 
+def needs_update() -> bool:
+    """A cópia no perfil do usuário não acompanha sozinha as novas versões do aplicativo."""
+    installed, bundled = installed_extension(), bundled_extension()
+    if installed is None or bundled is None or paths.data_home() not in installed.parents:
+        return False
+    return extension_version(installed) != extension_version(bundled)
+
+
+def enable_on_login() -> None:
+    """O GNOME Shell no Wayland só enxerga extensões novas depois de uma nova sessão."""
+    source = Gio.SettingsSchemaSource.get_default()
+    if source is None or source.lookup("org.gnome.shell", True) is None:
+        return
+    settings = Gio.Settings.new("org.gnome.shell")
+    enabled = settings.get_strv("enabled-extensions")
+    if UUID not in enabled:
+        settings.set_strv("enabled-extensions", [*enabled, UUID])
+
+
+CONFLICT_SCHEMAS = (
+    "org.gnome.desktop.wm.keybindings", "org.gnome.shell.keybindings",
+    "org.gnome.mutter.keybindings", "org.gnome.mutter.wayland.keybindings",
+    "org.gnome.settings-daemon.plugins.media-keys",
+)
+
+
+def shortcut_in_use(accelerator: str, normalize: Callable[[str], object]) -> str:
+    """Nome da ação do GNOME que já usa a combinação, ou vazio."""
+    source = Gio.SettingsSchemaSource.get_default()
+    wanted = normalize(accelerator)
+    for name in CONFLICT_SCHEMAS:
+        schema = source.lookup(name, True) if source else None
+        if schema is None:
+            continue
+        settings = Gio.Settings.new(name)
+        for key in schema.list_keys():
+            value = settings.get_value(key)
+            if value.get_type_string() != "as":
+                continue
+            if any(item and normalize(item) == wanted for item in value.unpack()):
+                return schema.get_key(key).get_summary() or key
+    return ""
+
+
 class ExtensionError(RuntimeError):
     pass
 
