@@ -230,7 +230,9 @@ class Notebook(GObject.Object):
         changed = {name for name in second if first[name] != second[name]}
         if not changed:
             return
-        if note.linked_path and before.linked_path and "body" in changed:
+        # Um vínculo recém-trocado aponta para um arquivo que já nasce com o texto atual.
+        same_file = note.linked_path and note.linked_path == before.linked_path
+        if same_file and "body" in changed:
             if not self.linked.write(note.id, note.linked_path, before.body, note.body):
                 note = self.storage.update(note.id, {"linked_path": ""})
                 changed.add("linked_path")

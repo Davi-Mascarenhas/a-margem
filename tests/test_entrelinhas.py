@@ -55,6 +55,19 @@ class EntrelinhasTest(NotebookTestCase):
         linked = self.notebook.get(note.id)
         self.assertEqual((linked.linked_path, linked.body), (str(path), path.read_text()))
         self.assertEqual(entrelinhas.continue_writing(self.notebook, linked), path)
+
+    def test_a_missing_linked_file_is_replaced_by_a_new_link(self):
+        original = self.root / "rascunho.md"
+        original.write_text("ideia", "utf-8")
+        note = self.notebook.create_linked(original)
+        original.unlink()
+        broken = []
+        self.notebook.connect("link-broken", lambda _n, note_id: broken.append(note_id))
+        path = entrelinhas.continue_writing(self.notebook, self.notebook.get(note.id))
+        self.assertEqual(self.notebook.get(note.id).linked_path, str(path))
+        self.assertEqual(broken, [])
+        self.notebook.update(note.id, body="continua")
+        self.assertEqual(path.read_text("utf-8"), "continua")
         self.notebook.update(note.id, body="mudou")
         self.assertEqual(path.read_text(), "mudou")
 
