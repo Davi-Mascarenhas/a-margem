@@ -55,8 +55,12 @@ window.note entry.plain, window.note entry.plain:focus-within {
 /* Central */
 .central-sidebar row { min-height: 36px; border-radius: 8px; }
 .count { font-size: 0.85em; opacity: 0.6; font-feature-settings: "tnum"; }
-flowboxchild.note-child { padding: 0; border-radius: 12px; background: none; }
-flowboxchild.note-child:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.notes-grid, .notes-list { background: none; padding: 6px 16px 24px 16px; }
+.notes-grid > child { padding: 0; margin: 8px; border-radius: 12px; background: none; }
+.notes-list > row { padding: 0; margin: 1px 0; border-radius: 9px; background: none; }
+.notes-grid > child:focus-visible, .notes-list > row:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.card-picture { border-radius: 7px; }
+.filter-active > button { color: var(--accent-color); background-color: alpha(var(--accent-bg-color), 0.15); }
 .note-card { border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 3px alpha(black, 0.12); transition: box-shadow 130ms ease-out; }
 .note-card:hover { box-shadow: 0 3px 10px alpha(black, 0.18); }
 .note-card.terminal { border-radius: 8px; }

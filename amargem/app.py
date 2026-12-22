@@ -13,9 +13,9 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from . import APP_ID, APP_NAME, __version__, reminders
+from . import APP_ID, APP_NAME, __version__, paths, reminders
 from .config import Config
 from .content import display_title, format_datetime, plain_text
 from .i18n import _
@@ -115,6 +115,7 @@ class Application(Adw.Application):
             self.service.export(self.get_dbus_connection())
         self.extension = ExtensionManager(self.get_dbus_connection())
         self._add_actions()
+        self._add_icons()
         self._apply_theme()
         self.config.connect(self._setting_changed)
         self.notebook.connect("note-added", self._note_changed)
@@ -164,7 +165,7 @@ class Application(Adw.Application):
         self.open_central()
 
     def do_open(self, files: list[Gio.File], _count: int, _hint: str) -> None:
-        self._open_files([Path(file.get_path()) for file in files if file.get_path()])
+        self.open_linked([Path(file.get_path()) for file in files if file.get_path()])
 
     def do_command_line(self, command: Gio.ApplicationCommandLine) -> int:
         options = command.get_options_dict().end().unpack()
@@ -190,12 +191,12 @@ class Application(Adw.Application):
         elif options.get("new"):
             self.new_note(title=options.get("title", ""))
         elif files:
-            self._open_files([Path(file.get_path()) for file in files if file.get_path()])
+            self.open_linked([Path(file.get_path()) for file in files if file.get_path()])
         elif not options.get("background"):
             self.open_central()
         return 0
 
-    def _open_files(self, paths: list[Path]) -> None:
+    def open_linked(self, paths: list[Path]) -> None:
         """Abre documentos como notas vinculadas, reaproveitando as que já existem."""
         for path in paths:
             linked = {note.linked_path: note.id for note in self.notebook.query()}
@@ -285,6 +286,9 @@ class Application(Adw.Application):
         self.central.open_preferences(page)
 
     def open_note(self, note_id: str) -> None:
+        note = self.notebook.get(note_id)
+        if not note.is_open and self.uses_window(note):
+            self.notebook.update(note_id, is_open=True)
         window = self.note_windows.get(note_id)
         if window is None:
             window = self._create_window(note_id)
@@ -319,7 +323,7 @@ class Application(Adw.Application):
         """Sem a extensão, notas da área de trabalho recorrem a janelas comuns."""
         return note.display_mode != "desktop" or not self.shell_active
 
-    def sync_windows(self) -> None:
+    def sync_windows(self, *, hiding: bool = False) -> None:
         hidden = self.config["notes_hidden"]
         wanted = {
             note.id
@@ -334,7 +338,9 @@ class Application(Adw.Application):
             note = self.notebook.find(note_id)
             # Janelas abertas só para editar uma nota da área de trabalho continuam abertas.
             editing = note and self.shell_active and note.display_mode == "desktop"
-            if note_id not in wanted and (hidden or not editing or window.is_fallback):
+            if note_id in wanted or (hidden and not hiding and note and note.is_open):
+                continue  # Com as notas ocultas, só permanece o que o usuário abriu depois.
+            if hiding or not editing or window.is_fallback:
                 self._close_window(note_id)
 
     def _describe_windows(self) -> dict[str, dict[str, Any]]:
@@ -375,7 +381,12 @@ class Application(Adw.Application):
         if name == "theme":
             self._apply_theme()
         elif name == "notes_hidden":
-            self.sync_windows()
+            self.sync_windows(hiding=self.config["notes_hidden"])
+
+    def _add_icons(self) -> None:
+        theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+        for directory in paths.icon_dirs():
+            theme.add_search_path(str(directory))
 
     def _apply_theme(self) -> None:
         schemes = {

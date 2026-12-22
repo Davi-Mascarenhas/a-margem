@@ -1,0 +1,847 @@
+"""Central de gerenciamento das anotações."""
+
+from collections import Counter
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+
+from .. import APP_ID, APP_NAME, entrelinhas, exchange
+from ..i18n import _, ngettext
+from ..models import KIND_LABELS, KINDS, Note
+from ..notebook import SECTIONS
+from . import dialogs
+from .cards import NoteCard, NoteItem, NoteRow
+from .looks import look_sheet
+from .pickers import ColorPicker
+
+if TYPE_CHECKING:
+    from ..app import Application
+
+SECTION_ROWS = (
+    ("all", _("Todas as notas"), "view-grid-symbolic"),
+    ("desktop", _("Na área de trabalho"), "video-display-symbolic"),
+    ("favorites", _("Favoritas"), "starred-symbolic"),
+    ("reminders", _("Lembretes"), "alarm-symbolic"),
+    ("archived", _("Arquivadas"), "a-margem-archive-symbolic"),
+    ("trash", _("Lixeira"), "user-trash-symbolic"),
+)
+EMPTY = {
+    "all": (_("Um espaço para pequenas ideias"), _("Crie uma nota e deixe-a por perto.")),
+    "desktop": (_("Nada na área de trabalho"), _("As notas que estiverem à vista aparecem aqui.")),
+    "favorites": (_("Nenhuma favorita"), _("Marque com a estrela o que quiser reencontrar.")),
+    "reminders": (_("Nenhum lembrete"), _("Qualquer nota pode avisar você na hora certa.")),
+    "archived": (_("Nada arquivado"), _("Guarde aqui o que já não precisa estar à vista.")),
+    "trash": (_("A lixeira está vazia"), _("Notas excluídas esperam aqui até você decidir.")),
+}
+SORTS = (
+    ("updated", _("Última edição")), ("created", _("Data de criação")),
+    ("title", _("Título")), ("color", _("Cor")),
+)
+
+
+class SidebarRow(Gtk.ListBoxRow):
+    def __init__(self, key: str, label: str, icon: str):
+        super().__init__()
+        self.key = key
+        self.label = label
+        self._count = Gtk.Label(css_classes=["count"])
+        box = Gtk.Box(spacing=11, margin_start=6, margin_end=6)
+        box.append(Gtk.Image(icon_name=icon))
+        box.append(Gtk.Label(label=label, xalign=0, hexpand=True, ellipsize=3))
+        box.append(self._count)
+        self.set_child(box)
+
+    def show_count(self, count: int) -> None:
+        self._count.set_label(str(count) if count else "")
+
+
+class MainWindow(Adw.ApplicationWindow):
+    def __init__(self, app: "Application"):
+        look_sheet()
+        self.app = app
+        self.notebook = app.notebook
+        self.config = app.config
+        super().__init__(
+            application=app, title=APP_NAME, width_request=360, height_request=320,
+            default_width=self.config["window_width"],
+            default_height=self.config["window_height"],
+        )
+        self.selecting = False
+        self._section, self._tag = "all", ""
+        self._kind, self._color = "", ""
+        self._items: dict[str, NoteItem] = {}
+        self._refresh_source = 0
+        self._tag_names: list[str] = []
+        self._preferences: Any = None
+        self._store = Gio.ListStore.new(NoteItem)
+        self._build()
+        self._add_actions()
+        self._handlers = [
+            self.notebook.connect(name, lambda *_args: self.queue_refresh())
+            for name in ("note-added", "note-updated", "note-removed", "reset")
+        ]
+        self._stop_config = self.config.connect(self._setting_changed)
+        self.connect("close-request", self._on_close)
+        self.refresh()
+        if not self.config["onboarding_done"]:
+            GLib.idle_add(self._show_onboarding)
+
+    # Montagem
+
+    def _build(self) -> None:
+        self._split = Adw.NavigationSplitView(
+            min_sidebar_width=210, max_sidebar_width=250, sidebar_width_fraction=0.22
+        )
+        self._split.set_sidebar(Adw.NavigationPage(title=APP_NAME, child=self._build_sidebar()))
+        self._split.set_content(Adw.NavigationPage(title=_("Notas"), child=self._build_content()))
+        self.toasts = Adw.ToastOverlay(child=self._split)
+        self.set_content(self.toasts)
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 720sp"))
+        narrow.add_setter(self._split, "collapsed", True)
+        self.add_breakpoint(narrow)
+
+    def _build_sidebar(self) -> Gtk.Widget:
+        self._sections = Gtk.ListBox(css_classes=["navigation-sidebar", "central-sidebar"])
+        self._rows = {key: SidebarRow(key, label, icon) for key, label, icon in SECTION_ROWS}
+        for row in self._rows.values():
+            self._sections.append(row)
+        self._tags = Gtk.ListBox(css_classes=["navigation-sidebar", "central-sidebar"])
+        self._tags_title = Gtk.Label(label=_("Etiquetas"), xalign=0, margin_start=18, margin_top=8,
+                                     css_classes=["caption-heading", "dim-label"])
+        self._sections.connect("row-selected", self._section_selected)
+        self._tags.connect("row-selected", self._tag_selected)
+        for rows in (self._sections, self._tags):
+            rows.connect("row-activated", lambda *_args: self._split.set_show_content(True))
+        clicks = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
+        clicks.connect("pressed", self._tag_menu)
+        self._tags.add_controller(clicks)
+        lists = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        for widget in (self._sections, self._tags_title, self._tags):
+            lists.append(widget)
+        settings = Gtk.Button(css_classes=["flat"], action_name="app.preferences",
+                              margin_start=6, margin_end=6, margin_top=6, margin_bottom=6)
+        content = Gtk.Box(spacing=11, margin_start=2)
+        content.append(Gtk.Image(icon_name="emblem-system-symbolic"))
+        content.append(Gtk.Label(label=_("Configurações"), xalign=0, css_classes=["body"]))
+        settings.set_child(content)
+        view = Adw.ToolbarView(content=Gtk.ScrolledWindow(
+            child=lists, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        header = Adw.HeaderBar(title_widget=Gtk.Label(
+            label=APP_NAME, css_classes=["serif-title", "title-3"]))
+        view.add_top_bar(header)
+        view.add_bottom_bar(settings)
+        return view
+
+    def _build_content(self) -> Gtk.Widget:
+        self._create = Adw.SplitButton(icon_name="list-add-symbolic", tooltip_text=_("Criar nota"),
+                                       action_name="app.new-note",
+                                       dropdown_tooltip=_("Tipos e modelos"))
+        self.search = Gtk.SearchEntry(placeholder_text=_("Pesquisar"), hexpand=True,
+                                      search_delay=60)
+        self.search.connect("search-changed", lambda _entry: self.refresh())
+        self.search.connect("stop-search", lambda entry: entry.set_text(""))
+        self.search.connect("activate", lambda _entry: self._open_first())
+        header = Adw.HeaderBar(title_widget=Adw.Clamp(child=self.search, maximum_size=420))
+        header.pack_start(self._create)
+
+        menu = Gio.Menu()
+        order = Gio.Menu()
+        for key, label in SORTS:
+            order.append(label, f"win.sort::{key}")
+        menu.append_section(_("Ordenar por"), order)
+        more = Gio.Menu()
+        more.append(_("Selecionar notas"), "win.select")
+        more.append(_("Trazer notas para a tela"), "win.rearrange")
+        more.append(_("Importar…"), "win.import")
+        menu.append_section(None, more)
+        end = Gtk.Box(spacing=2)
+        self._layout_button = Gtk.Button(css_classes=["flat"], action_name="win.toggle-layout")
+        self._hide_button = Gtk.ToggleButton(css_classes=["flat"])
+        self._hide_button.connect("toggled", self._hide_toggled)
+        self._filter = Gtk.MenuButton(icon_name="a-margem-filter-symbolic", css_classes=["flat"],
+                                      popover=self._build_filter(), tooltip_text=_("Filtrar"))
+        for widget in (
+            self._filter, self._layout_button, self._hide_button,
+            Gtk.MenuButton(icon_name="view-more-symbolic", menu_model=menu, css_classes=["flat"],
+                           tooltip_text=_("Ordenar e outras ações")),
+        ):
+            end.append(widget)
+        header.pack_end(end)
+
+        self._banner = Adw.Banner(title=_("Suas notas estão ocultas."), button_label=_("Mostrar"))
+        self._banner.connect("button-clicked", lambda _b: self.config.update(
+            {"notes_hidden": False}))
+        self._title = Gtk.Label(xalign=0, css_classes=["serif-title", "title-2"], hexpand=True,
+                                ellipsize=3)
+        self._summary = Gtk.Label(css_classes=["dim-label"], valign=Gtk.Align.BASELINE)
+        self._empty_trash = Gtk.Button(label=_("Esvaziar lixeira"), css_classes=["flat", "error"],
+                                       action_name="win.empty-trash", visible=False)
+        heading = Gtk.Box(spacing=10, margin_start=24, margin_end=24, margin_top=12,
+                          margin_bottom=6)
+        for widget in (self._title, self._summary, self._empty_trash):
+            heading.append(widget)
+
+        self._grid = Gtk.GridView(
+            model=Gtk.NoSelection(model=self._store), factory=self._factory(NoteCard),
+            min_columns=1, max_columns=8, css_classes=["notes-grid"],
+        )
+        self._list = Gtk.ListView(
+            model=Gtk.NoSelection(model=self._store), factory=self._factory(NoteRow),
+            css_classes=["notes-list"],
+        )
+        self._empty = Adw.StatusPage(css_classes=["compact"], vexpand=True)
+        self._empty_action = Gtk.Button(halign=Gtk.Align.CENTER, css_classes=["pill"])
+        self._empty_action.connect("clicked", self._empty_clicked)
+        self._empty.set_child(self._empty_action)
+        self._stack = Gtk.Stack(vexpand=True, transition_duration=120,
+                                transition_type=Gtk.StackTransitionType.CROSSFADE)
+        for name, view in (("grid", self._grid), ("list", self._list)):
+            view.set_single_click_activate(True)
+            view.connect("activate", lambda _v, position: self._activated(position))
+            self._stack.add_named(Gtk.ScrolledWindow(
+                child=view, hscrollbar_policy=Gtk.PolicyType.NEVER), name)
+        self._stack.add_named(self._empty, "empty")
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        for widget in (self._banner, heading, self._stack):
+            box.append(widget)
+        view = Adw.ToolbarView(content=box)
+        view.add_top_bar(header)
+        self._selection_bar = self._build_selection_bar()
+        view.add_bottom_bar(self._selection_bar)
+        view.set_reveal_bottom_bars(False)
+        self._toolbar = view
+        self._show_layout()
+        self._show_hidden()
+
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self._on_key)
+        self.add_controller(keys)
+        drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+        drop.connect("drop", lambda _t, files, _x, _y: self.import_files(
+            [Path(file.get_path()) for file in files.get_files() if file.get_path()]) or True)
+        view.add_controller(drop)
+        return view
+
+    def _factory(self, widget_class: type) -> Gtk.SignalListItemFactory:
+        factory = Gtk.SignalListItemFactory()
+        factory.connect("setup", lambda _f, cell: cell.set_child(widget_class(self)))
+        factory.connect("bind", lambda _f, cell: cell.get_child().bind(cell.get_item()))
+        factory.connect("unbind", lambda _f, cell: cell.get_child().unbind())
+        return factory
+
+    def _build_filter(self) -> Gtk.Popover:
+        self._kind_filter = Gtk.DropDown.new_from_strings(
+            [_("Todos os tipos"), *(KIND_LABELS[kind] for kind in KINDS)]
+        )
+        self._kind_filter.connect("notify::selected", self._filter_changed)
+        self._color_filter = ColorPicker(self._filter_color)
+        clear = Gtk.Button(label=_("Limpar filtros"), css_classes=["flat"])
+        clear.connect("clicked", lambda _button: self._clear_filters())
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_top=8,
+                      margin_bottom=8, margin_start=8, margin_end=8)
+        for widget in (self._kind_filter, self._color_filter, clear):
+            box.append(widget)
+        self._color_filter.select("")
+        return Gtk.Popover(child=box)
+
+    def _build_selection_bar(self) -> Gtk.Widget:
+        bar = Gtk.ActionBar()
+        self._selected_label = Gtk.Label(css_classes=["heading"])
+        everything = Gtk.Button(label=_("Selecionar todas"), css_classes=["flat"])
+        everything.connect("clicked", lambda _button: self._select_all())
+        done = Gtk.Button(label=_("Concluir"), css_classes=["flat"])
+        done.connect("clicked", lambda _button: self.stop_selecting())
+        bar.pack_start(self._selected_label)
+        bar.pack_start(everything)
+        bar.pack_end(done)
+        self._batch = Gtk.Box(spacing=2)
+        bar.pack_end(self._batch)
+        colors = ColorPicker(self._color_selected)
+        colors.set_margin_top(8)
+        colors.set_margin_bottom(8)
+        colors.set_margin_start(8)
+        colors.set_margin_end(8)
+        self._batch_colors = Gtk.Popover(child=colors)
+        self._batch_color_button = Gtk.MenuButton(
+            icon_name="preferences-color-symbolic", popover=self._batch_colors,
+            tooltip_text=_("Cor"), css_classes=["flat"],
+        )
+        return bar
+
+    # Ações sobre notas
+
+    def _add_actions(self) -> None:
+        simple: dict[str, Callable[[], None]] = {
+            "search": self._focus_search,
+            "close": self.close,
+            "select": self.start_selecting,
+            "toggle-layout": lambda: self.config.update(
+                {"layout": "list" if self.config["layout"] == "grid" else "grid"}),
+            "rearrange": self._rearrange,
+            "import": self._choose_import,
+            "open-linked": self._choose_linked,
+            "empty-trash": self._confirm_empty_trash,
+            "undo": self._undo_last,
+        }
+        for name, callback in simple.items():
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", lambda _a, _p, callback=callback: callback())
+            self.add_action(action)
+        self._note_actions: dict[str, Callable[[list[str]], Any]] = {
+            "edit": lambda ids: self.app.open_note(ids[0]),
+            "show": lambda ids: self._update(ids, is_open=True),
+            "hide": lambda ids: self._update(ids, is_open=False),
+            "favorite": lambda ids: self._toggle(ids, "is_favorite"),
+            "pin": lambda ids: self._toggle(ids, "is_pinned"),
+            "tags": lambda ids: dialogs.edit_tags(self, self.notebook, ids),
+            "reminder": lambda ids: dialogs.ReminderDialog(self.notebook, ids[0]).present(self),
+            "history": lambda ids: dialogs.HistoryDialog(self.notebook, ids[0]).present(self),
+            "duplicate": self._duplicate,
+            "export": lambda ids: dialogs.export_notes(
+                self, [self.notebook.get(note_id) for note_id in ids], self.toast),
+            "template": lambda ids: dialogs.save_template(
+                self, self.notebook, ids[0], self.toast),
+            "entrelinhas": self._open_in_entrelinhas,
+            "archive": self._archive,
+            "unarchive": lambda ids: self.notebook.archive(ids, False),
+            "trash": self._trash,
+            "restore": self._restore,
+            "purge": lambda ids: dialogs.confirm_purge(self, self.notebook, ids),
+        }
+        for name, callback in self._note_actions.items():
+            action = Gio.SimpleAction.new(f"note-{name}", GLib.VariantType("as"))
+            action.connect("activate", self._run_note_action, callback)
+            self.add_action(action)
+        for name, callback in (("create", self.app.new_note), ("template", self._use_template)):
+            action = Gio.SimpleAction.new(name, GLib.VariantType("s"))
+            action.connect("activate", lambda _a, value, callback=callback: callback(
+                value.get_string()))
+            self.add_action(action)
+        sort = Gio.SimpleAction.new_stateful(
+            "sort", GLib.VariantType("s"), GLib.Variant("s", self.config["sort"]))
+        sort.connect("activate", lambda _a, value: self.config.update(
+            {"sort": value.get_string()}))
+        self.add_action(sort)
+        for name, accelerators in (("search", ["<Control>f"]), ("close", ["<Control>w"]),
+                                   ("select", ["<Control>e"])):
+            self.app.set_accels_for_action(f"win.{name}", accelerators)
+
+    def _run_note_action(self, _action: Gio.SimpleAction, value: GLib.Variant,
+                         callback: Callable[[list[str]], Any]) -> None:
+        ids = [note_id for note_id in value.unpack() if self.notebook.find(note_id)]
+        if ids:
+            callback(ids)
+        if self.selecting:
+            self.stop_selecting()
+
+    def _update(self, ids: list[str], **changes: Any) -> None:
+        for note_id in ids:
+            self.notebook.update(note_id, **changes)
+
+    def _toggle(self, ids: list[str], field: str) -> None:
+        value = not all(getattr(self.notebook.get(note_id), field) for note_id in ids)
+        self._update(ids, **{field: value})
+
+    def _duplicate(self, ids: list[str]) -> None:
+        for note_id in ids:
+            self.notebook.duplicate(note_id)
+
+    def _open_in_entrelinhas(self, ids: list[str]) -> None:
+        self.notebook.flush()
+        try:
+            path = entrelinhas.continue_writing(self.notebook, self.notebook.get(ids[0]))
+        except (OSError, ValueError):
+            self.toast(_("Não foi possível preparar o documento."))
+            return
+        if not entrelinhas.open_file(path):
+            self.toast(_("Não foi possível abrir o Entrelinhas."))
+
+    def _archive(self, ids: list[str]) -> None:
+        self.notebook.archive(ids)
+        self._offer_undo(
+            ngettext("{count} nota arquivada", "{count} notas arquivadas", len(ids)), ids,
+            lambda: self.notebook.archive(ids, False),
+        )
+
+    def _trash(self, ids: list[str]) -> None:
+        self.notebook.trash(ids)
+        self._offer_undo(
+            ngettext("{count} nota na lixeira", "{count} notas na lixeira", len(ids)), ids,
+            lambda: self._update(ids, is_deleted=False, deleted_at=None),
+        )
+
+    def _restore(self, ids: list[str]) -> None:
+        self.notebook.restore(ids)
+        self.toast(ngettext("{count} nota restaurada", "{count} notas restauradas",
+                            len(ids)).format(count=len(ids)))
+
+    def _offer_undo(self, message: str, ids: list[str], undo: Callable[[], None]) -> None:
+        self._undo = undo
+        self.toasts.add_toast(Adw.Toast(
+            title=message.format(count=len(ids)), button_label=_("Desfazer"),
+            action_name="win.undo", timeout=6,
+        ))
+
+    def _undo_last(self) -> None:
+        undo, self._undo = getattr(self, "_undo", None), None
+        if undo:
+            undo()
+
+    def toggle_favorite(self, item: NoteItem) -> None:
+        self._toggle([item.note.id], "is_favorite")
+
+    def show_menu(self, item: NoteItem, parent: Gtk.Widget, area: Gdk.Rectangle | None = None) -> None:
+        ids = [item.note.id]
+        if item.selected:
+            ids = self._selected_ids()
+        popover = Gtk.PopoverMenu.new_from_model(self._note_menu(item.note, ids))
+        popover.set_parent(parent)
+        popover.set_has_arrow(area is None)
+        if area:
+            popover.set_pointing_to(area)
+            popover.set_halign(Gtk.Align.START)
+        # A ação só roda depois do fechamento; desfazer o vínculo aqui a cancelaria.
+        popover.connect("closed", lambda _p: GLib.idle_add(popover.unparent))
+        popover.popup()
+
+    def _note_menu(self, note: Note, ids: list[str]) -> Gio.Menu:
+        menu, target, single = Gio.Menu(), GLib.Variant("as", ids), len(ids) == 1
+
+        def section(*entries: tuple[str, str]) -> None:
+            part = Gio.Menu()
+            for label, name in entries:
+                entry = Gio.MenuItem.new(label, None)
+                entry.set_action_and_target_value(f"win.note-{name}", target)
+                part.append_item(entry)
+            menu.append_section(None, part)
+
+        if note.is_deleted:
+            section((_("Restaurar"), "restore"), (_("Excluir para sempre…"), "purge"))
+            return menu
+        if note.is_archived:
+            section((_("Desarquivar"), "unarchive"), (_("Exportar…"), "export"),
+                    (_("Mover para a lixeira"), "trash"))
+            return menu
+        shown = (_("Fechar sem excluir"), "hide") if note.is_open else (_("Mostrar na tela"), "show")
+        section(*([(_("Abrir em janela"), "edit")] if single else []), shown)
+        section((_("Remover das favoritas") if note.is_favorite else _("Favorita"), "favorite"),
+                (_("Desafixar") if note.is_pinned else _("Fixar no início"), "pin"),
+                (_("Etiquetas…"), "tags"),
+                *([(_("Lembrete…"), "reminder"), (_("Histórico…"), "history")] if single else []))
+        document = [(_("Duplicar"), "duplicate"), (_("Exportar…"), "export")]
+        if single:
+            document.append((_("Salvar como modelo…"), "template"))
+            if entrelinhas.detect():
+                document.append((_("Continuar no Entrelinhas"), "entrelinhas"))
+        section(*document)
+        section((_("Arquivar"), "archive"), (_("Mover para a lixeira"), "trash"))
+        return menu
+
+    # Seleção múltipla
+
+    @property
+    def notes_hidden(self) -> bool:
+        return self.config["notes_hidden"]
+
+    def _selected_ids(self) -> list[str]:
+        return [item.note.id for item in self._store if item.selected]
+
+    def start_selecting(self) -> None:
+        self.selecting = True
+        self._selection_changed()
+
+    def stop_selecting(self) -> None:
+        self.selecting = False
+        for item in self._items.values():
+            item.selected = False
+        self._selection_changed()
+
+    def toggle_selection(self, item: NoteItem) -> None:
+        item.selected = not item.selected
+        self.selecting = True
+        self._selection_changed()
+
+    def _select_all(self) -> None:
+        for item in self._store:
+            item.selected = True
+        self._selection_changed()
+
+    def _selection_changed(self) -> None:
+        for item in self._store:
+            item.emit("changed")
+        self._toolbar.set_reveal_bottom_bars(self.selecting)
+        self._show_batch()
+
+    def _show_batch(self) -> None:
+        ids = self._selected_ids()
+        self._selected_label.set_label(
+            ngettext("{count} selecionada", "{count} selecionadas", len(ids)).format(count=len(ids))
+        )
+        while child := self._batch.get_first_child():
+            self._batch.remove(child)
+        if self._section == "trash":
+            actions = [("edit-undo-symbolic", _("Restaurar"), "restore"),
+                       ("edit-delete-symbolic", _("Excluir para sempre"), "purge")]
+        else:
+            shelve = ("a-margem-archive-symbolic", _("Desarquivar"), "unarchive") \
+                if self._section == "archived" \
+                else ("a-margem-archive-symbolic", _("Arquivar"), "archive")
+            actions = [
+                ("view-reveal-symbolic", _("Mostrar na tela"), "show"),
+                ("view-conceal-symbolic", _("Fechar sem excluir"), "hide"),
+                ("starred-symbolic", _("Favoritas"), "favorite"),
+                ("a-margem-tag-symbolic", _("Etiquetas"), "tags"),
+                ("document-save-symbolic", _("Exportar"), "export"),
+                shelve,
+                ("user-trash-symbolic", _("Mover para a lixeira"), "trash"),
+            ]
+            self._batch.append(self._batch_color_button)
+            self._batch_color_button.set_sensitive(bool(ids))
+        for icon, label, name in actions:
+            button = Gtk.Button(icon_name=icon, tooltip_text=label, css_classes=["flat"])
+            button.set_action_target_value(GLib.Variant("as", ids))
+            button.set_action_name(f"win.note-{name}")
+            button.set_sensitive(bool(ids))
+            self._batch.append(button)
+
+    def _color_selected(self, color: str) -> None:
+        self._batch_colors.popdown()
+        self._update(self._selected_ids(), color=color)
+
+    # Lista
+
+    def queue_refresh(self) -> None:
+        if not self._refresh_source:
+            self._refresh_source = GLib.timeout_add(30, self._run_refresh)
+
+    def _run_refresh(self) -> bool:
+        self._refresh_source = 0
+        self.refresh()
+        return GLib.SOURCE_REMOVE
+
+    def refresh(self) -> None:
+        text = self.search.get_text().strip()
+        notes = self.notebook.query(
+            self._section, text, tag=self._tag, kind=self._kind, color=self._color,
+            sort=self.config["sort"],
+        )
+        items = []
+        for note in notes:
+            item = self._items.get(note.id)
+            if item is None:
+                item = self._items[note.id] = NoteItem(note)
+            elif item.note != note:
+                item.note = note
+                item.emit("changed")
+            items.append(item)
+        self._items = {item.note.id: item for item in items}
+        self._replace_items(items)
+        self._show_sidebar()
+        self._show_heading(len(notes), bool(text or self._kind or self._color))
+        self._create.set_menu_model(self._create_menu())
+        if self.selecting:
+            self._show_batch()
+
+    def _replace_items(self, items: list[NoteItem]) -> None:
+        """Troca só o trecho que mudou, sem perder a rolagem."""
+        current = list(self._store)
+        start = 0
+        while start < min(len(current), len(items)) and current[start] is items[start]:
+            start += 1
+        end = 0
+        while (end < min(len(current), len(items)) - start
+               and current[-1 - end] is items[-1 - end]):
+            end += 1
+        removed, added = len(current) - start - end, items[start:len(items) - end]
+        if removed or added:
+            self._store.splice(start, removed, added)
+
+    def _show_sidebar(self) -> None:
+        notes = self.notebook.query("all") + self.notebook.query("archived")
+        for key, row in self._rows.items():
+            if key == "trash":
+                row.show_count(len(self.notebook.query("trash")))
+            else:
+                row.show_count(sum(SECTIONS[key](note) for note in notes))
+        counts = Counter(tag for note in notes if not note.is_archived for tag in note.tags)
+        names = sorted(counts, key=str.casefold)
+        if names != self._tag_names:
+            self._tag_names = names
+            self._tags.remove_all()
+            for name in names:
+                row = SidebarRow(name, name, "a-margem-tag-symbolic")
+                self._tags.append(row)
+                if name == self._tag:
+                    self._tags.select_row(row)
+        index = 0
+        while row := self._tags.get_row_at_index(index):
+            row.show_count(counts[row.key])
+            index += 1
+        self._tags_title.set_visible(bool(names))
+        if self._tag and self._tag not in names:
+            self._sections.select_row(self._rows["all"])
+        elif not self._tag and self._sections.get_selected_row() is None:
+            self._sections.select_row(self._rows[self._section])
+
+    def _show_heading(self, count: int, filtered: bool) -> None:
+        title = self._tag or self._rows[self._section].label
+        self._title.set_label(title)
+        self._summary.set_label(
+            ngettext("{count} nota", "{count} notas", count).format(count=count) if count else ""
+        )
+        self._empty_trash.set_visible(self._section == "trash" and count > 0)
+        self._stack.set_visible_child_name(self.config["layout"] if count else "empty")
+        active = bool(self._kind or self._color)
+        (self._filter.add_css_class if active else self._filter.remove_css_class)("filter-active")
+        if count:
+            return
+        self._empty_mode = "clear" if filtered else "create"
+        if filtered:
+            self._empty.set_icon_name("edit-find-symbolic")
+            self._empty.set_title(_("Nenhuma nota encontrada"))
+            self._empty.set_description(_("Tente outras palavras ou menos filtros."))
+            self._empty_action.set_label(_("Limpar pesquisa"))
+        else:
+            heading, description = EMPTY[self._section]
+            icon = f"{APP_ID}-symbolic" if self._section == "all" \
+                else dict((key, icon) for key, _label, icon in SECTION_ROWS)[self._section]
+            self._empty.set_icon_name(icon)
+            self._empty.set_title(heading)
+            self._empty.set_description(description)
+            self._empty_action.set_label(_("Criar nota"))
+        self._empty_action.set_visible(filtered or self._section == "all")
+
+    def _create_menu(self) -> Gio.Menu:
+        menu, kinds, templates, files = Gio.Menu(), Gio.Menu(), Gio.Menu(), Gio.Menu()
+        for kind in KINDS:
+            kinds.append(KIND_LABELS[kind], f"win.create::{kind}")
+        for template in self.notebook.templates():
+            entry = Gio.MenuItem.new(template["name"], None)
+            entry.set_action_and_target_value("win.template", GLib.Variant("s", template["id"]))
+            templates.append_item(entry)
+        files.append_submenu(_("Modelos"), templates)
+        files.append(_("Vincular a um arquivo…"), "win.open-linked")
+        menu.append_section(None, kinds)
+        menu.append_section(None, files)
+        return menu
+
+    def _use_template(self, template_id: str) -> None:
+        self.app.present_note(self.notebook.create_from_template(template_id).id)
+
+    def _activated(self, position: int) -> None:
+        item = self._store.get_item(position)
+        state = self._modifiers()
+        if self.selecting or state & Gdk.ModifierType.CONTROL_MASK:
+            self.toggle_selection(item)
+        else:
+            self._open(item.note)
+
+    def _modifiers(self) -> Gdk.ModifierType:
+        seat = self.get_display().get_default_seat()
+        keyboard = seat.get_keyboard() if seat else None
+        return keyboard.get_modifier_state() if keyboard else Gdk.ModifierType(0)
+
+    def _open(self, note: Note) -> None:
+        if not (note.is_deleted or note.is_archived):
+            self.app.open_note(note.id)
+            return
+        name = "restore" if note.is_deleted else "unarchive"
+        toast = Adw.Toast(
+            title=_("Restaure a nota para editá-la.") if note.is_deleted
+            else _("Desarquive a nota para editá-la."),
+            button_label=_("Restaurar") if note.is_deleted else _("Desarquivar"), timeout=5,
+        )
+        toast.set_action_target_value(GLib.Variant("as", [note.id]))
+        toast.set_action_name(f"win.note-{name}")
+        self.toasts.add_toast(toast)
+
+    def _open_first(self) -> None:
+        if self._store.get_n_items():
+            self._open(self._store.get_item(0).note)
+
+    # Navegação e filtros
+
+    def _section_selected(self, _list: Gtk.ListBox, row: SidebarRow | None) -> None:
+        if row is None:
+            return
+        self._tags.unselect_all()
+        self._section, self._tag = row.key, ""
+        self.stop_selecting()
+        self.refresh()
+
+    def _tag_selected(self, _list: Gtk.ListBox, row: SidebarRow | None) -> None:
+        if row is None:
+            return
+        self._section, self._tag = "all", row.key
+        self._sections.unselect_all()
+        self.stop_selecting()
+        self.refresh()
+
+    def _tag_menu(self, _gesture: Gtk.GestureClick, _count: int, _x: float, y: float) -> None:
+        row = self._tags.get_row_at_y(int(y))
+        if row:
+            dialogs.rename_tag(self, self.notebook, row.key)
+
+    def _filter_changed(self, dropdown: Gtk.DropDown, _property: object) -> None:
+        index = dropdown.get_selected()
+        self._kind = KINDS[index - 1] if index else ""
+        self.refresh()
+
+    def _filter_color(self, color: str) -> None:
+        self._color = "" if color == self._color else color
+        self._color_filter.select(self._color)
+        self.refresh()
+
+    def _clear_filters(self) -> None:
+        self._color = ""
+        self._color_filter.select("")
+        self._kind_filter.set_selected(0)
+        self.search.set_text("")
+        self.refresh()
+
+    def _empty_clicked(self, _button: Gtk.Button) -> None:
+        if self._empty_mode == "clear":
+            self._clear_filters()
+        else:
+            self.app.new_note()
+
+    def _focus_search(self) -> None:
+        self._split.set_show_content(True)
+        self.search.grab_focus()
+
+    def _on_key(self, _controller, value: int, _code: int, state: Gdk.ModifierType) -> bool:
+        if value == Gdk.KEY_Escape and self.selecting:
+            self.stop_selecting()
+            return True
+        focused = self._focused_item()
+        control = state & Gdk.ModifierType.CONTROL_MASK
+        if control and Gdk.keyval_to_lower(value) == Gdk.KEY_a and self.selecting:
+            self._select_all()
+            return True
+        ids = self._selected_ids() or ([focused.note.id] if focused else [])
+        if not ids:
+            return False
+        if value == Gdk.KEY_Delete:
+            action = "purge" if self._section == "trash" else "trash"
+        elif control and Gdk.keyval_to_lower(value) == Gdk.KEY_d:
+            action = "duplicate"
+        else:
+            return False
+        self.activate_action(f"win.note-{action}", GLib.Variant("as", ids))
+        return True
+
+    def _focused_item(self) -> NoteItem | None:
+        widget = self.get_focus()
+        child = widget.get_first_child() if widget else None
+        item = getattr(child, "item", None)
+        return item if isinstance(item, NoteItem) else None
+
+    # Arquivos
+
+    def _choose_import(self) -> None:
+        dialogs.open_files(self, _("Importar"), [
+            dialogs.file_filter(_("Texto, Markdown ou JSON"), "txt", "md", "markdown", "json"),
+        ], self.import_files, multiple=True)
+
+    def import_files(self, files: list[Path]) -> None:
+        count, failed = 0, []
+        for path in files:
+            try:
+                count += len(exchange.import_file(self.notebook, path))
+            except (OSError, ValueError):
+                failed.append(path.name)
+        if count:
+            self.toast(ngettext("{count} nota importada", "{count} notas importadas", count)
+                       .format(count=count))
+        if failed:
+            self.toast(_("Não foi possível importar: {names}").format(names=", ".join(failed)))
+
+    def _choose_linked(self) -> None:
+        dialogs.open_files(self, _("Vincular a um arquivo"), [
+            dialogs.file_filter(_("Texto ou Markdown"), "txt", "md", "markdown"),
+        ], lambda files: self.app.open_linked(files))
+
+    def _rearrange(self) -> None:
+        self.notebook.rearrange()
+        self.toast(_("As notas voltaram para a tela"))
+
+    def _confirm_empty_trash(self) -> None:
+        dialogs.confirm_purge(self, self.notebook,
+                              [note.id for note in self.notebook.query("trash")])
+
+    # Janela
+
+    def toast(self, message: str) -> None:
+        self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=4))
+
+    def warn_unsaved(self) -> None:
+        dialog = Adw.AlertDialog(
+            heading=_("Há texto que ainda não foi salvo"),
+            body=_("O disco pode estar cheio ou protegido. O À Margem continua aberto e tentando "
+                   "de novo."),
+        )
+        dialog.add_response("close", _("Entendi"))
+        dialog.present(self)
+
+    def open_preferences(self, page: str = "") -> None:
+        from .preferences import PreferencesDialog
+
+        if self._preferences is None:
+            self._preferences = PreferencesDialog(self)
+            self._preferences.connect("closed", self._preferences_closed)
+            self._preferences.present(self)
+        if page:
+            self._preferences.set_visible_page_name(page)
+
+    def _preferences_closed(self, _dialog: Adw.Dialog) -> None:
+        self._preferences = None
+
+    def _show_onboarding(self) -> bool:
+        from .onboarding import OnboardingDialog
+
+        OnboardingDialog(self).present(self)
+        return GLib.SOURCE_REMOVE
+
+    def _hide_toggled(self, button: Gtk.ToggleButton) -> None:
+        self.config["notes_hidden"] = button.get_active()
+
+    def _show_hidden(self) -> None:
+        hidden = self.config["notes_hidden"]
+        self._hide_button.set_active(hidden)
+        self._hide_button.set_icon_name(
+            "view-conceal-symbolic" if hidden else "view-reveal-symbolic")
+        self._hide_button.set_tooltip_text(
+            _("Mostrar as notas") if hidden else _("Ocultar todas as notas"))
+        self._banner.set_revealed(hidden)
+
+    def _show_layout(self) -> None:
+        grid = self.config["layout"] == "grid"
+        self._layout_button.set_icon_name("view-list-symbolic" if grid else "view-grid-symbolic")
+        self._layout_button.set_tooltip_text(_("Ver em lista") if grid else _("Ver em grade"))
+
+    def _setting_changed(self, name: str) -> None:
+        if name == "notes_hidden":
+            self._show_hidden()
+            for item in self._store:
+                item.emit("changed")
+        elif name == "layout":
+            self._show_layout()
+            self.refresh()
+        elif name == "sort":
+            self.lookup_action("sort").set_state(GLib.Variant("s", self.config["sort"]))
+            self.refresh()
+
+    def _on_close(self, _window: Gtk.Window) -> bool:
+        width, height = self.get_default_size()
+        if not self.is_maximized():
+            self.config.update({"window_width": width, "window_height": height})
+        for handler in self._handlers:
+            self.notebook.disconnect(handler)
+        self._stop_config()
+        if self._refresh_source:
+            GLib.source_remove(self._refresh_source)
+            self._refresh_source = 0
+        return False
