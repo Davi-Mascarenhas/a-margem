@@ -382,7 +382,7 @@ class PreferencesWindow(AuxiliaryWindow):
     # Área de trabalho
 
     def _desktop(self) -> Adw.PreferencesPage:
-        monitors = {"": _("Onde estiver o ponteiro")}
+        monitors = {"": _("O do ponteiro")}
         available = self.central.get_display().get_monitors()
         for monitor in (available.get_item(i) for i in range(available.get_n_items())):
             connector = monitor.get_connector() or ""
