@@ -92,6 +92,18 @@ class StorageTest(ProfileTestCase):
         self.storage.update(note.id, {"tags": ["quatro"]})
         self.assertEqual(self.storage.tags(), [("quatro", 1)])
 
+
+    def test_rename_tag_changing_only_the_case(self):
+        first = self.storage.insert(Note(tags=["trabalho", "casa"]))
+        second = self.storage.insert(Note(tags=["trabalho"]))
+        self.storage.rename_tag("trabalho", "Trabalho")
+        self.assertEqual(self.storage.get(first.id).tags, ["casa", "Trabalho"])
+        self.assertEqual(self.storage.get(second.id).tags, ["Trabalho"])
+        # Para o SQLite, letras acentuadas em caixas diferentes são nomes distintos.
+        self.storage.update(first.id, {"tags": ["são"]})
+        self.storage.update(second.id, {"tags": ["sÃo"]})
+        self.storage.rename_tag("são", "SÃO")
+        self.assertEqual(len(self.storage.tags()), 1)
     def test_rejects_invalid_values_without_partial_writes(self):
         note = self.storage.insert(Note(title="ok"))
         for changes in ({"title": "x", "color": "vermelho"}, {"kind": "exe"}, {"inexistente": 1}):

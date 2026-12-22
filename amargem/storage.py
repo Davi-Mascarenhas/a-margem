@@ -217,7 +217,12 @@ class Storage:
         connection.execute("DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM note_tags)")
 
     def rename_tag(self, old: str, new: str) -> None:
-        with self.transaction():
+        with self.transaction() as connection:
+            # A comparação é a do próprio índice, que ignora a caixa só em letras sem acento.
+            same = connection.execute("SELECT ? = ? COLLATE NOCASE", (old, new)).fetchone()[0]
+            if same:
+                connection.execute("UPDATE tags SET name = ? WHERE name = ?", (new, old))
+                return
             for note in self.all():
                 if old in note.tags:
                     names = [new if name == old else name for name in note.tags]
