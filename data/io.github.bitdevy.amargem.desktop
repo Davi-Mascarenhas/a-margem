@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=À Margem
+GenericName=Notas adesivas
+Comment=Pequenas anotações para grandes ideias
+Exec=a-margem %F
+Icon=io.github.bitdevy.amargem
+Terminal=false
+Categories=GNOME;GTK;Utility;
+Keywords=nota;notas;lembrete;tarefas;adesiva;post-it;sticky;notes;
+MimeType=text/plain;text/markdown;
+StartupNotify=true
+StartupWMClass=io.github.bitdevy.amargem
+Actions=new-note;toggle-notes;
+
+[Desktop Action new-note]
+Name=Nova nota
+Exec=a-margem --new
+
+[Desktop Action toggle-notes]
+Name=Mostrar ou ocultar notas
+Exec=a-margem --toggle

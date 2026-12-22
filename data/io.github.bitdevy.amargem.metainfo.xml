@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.bitdevy.amargem</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>À Margem</name>
+  <summary>Pequenas anotações para grandes ideias</summary>
+  <developer id="io.github.bitdevy">
+    <name>Davi Mascarenhas</name>
+  </developer>
+  <description>
+    <p>À Margem mantém pequenas anotações sobre a área de trabalho do GNOME, perto de quando você precisa delas e fora do caminho quando não precisa.</p>
+    <ul>
+      <li>Texto, tarefas, lembretes, imagens, links, código, contagem regressiva e Markdown.</li>
+      <li>Quatro estilos, com cor, fonte e opacidade próprias em cada nota.</li>
+      <li>Notas na área de trabalho, em janelas ou sempre visíveis.</li>
+      <li>Tudo salvo no próprio computador, sem conta e sem internet.</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.bitdevy.amargem.desktop</launchable>
+  <url type="homepage">https://github.com/Davi-Mascarenhas/a-margem</url>
+  <url type="bugtracker">https://github.com/Davi-Mascarenhas/a-margem/issues</url>
+  <provides>
+    <binary>a-margem</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-22">
+      <description>
+        <p>Primeira versão.</p>
+      </description>
+    </release>
+  </releases>
+</component>
