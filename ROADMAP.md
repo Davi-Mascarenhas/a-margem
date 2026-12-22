@@ -24,6 +24,7 @@ Atualizado em 22 de dezembro de 2026, na versão 0.1.0.
 ## Problemas conhecidos
 
 - Notas criadas nos primeiros instantes da sessão, antes de a dock ocupar seu espaço, podem ficar próximas demais. **Trazer notas para a tela** reorganiza.
+- Se a gravação de uma nota da área de trabalho falhar, o texto fica guardado no aplicativo e é tentado de novo, mas o aviso só aparece quando a nota está aberta em janela.
 - O arquivo vinculado que muda fora enquanto a nota está sendo editada desfaz o vínculo, para não sobrescrever o que está no disco.
 
 ## Decisões
@@ -41,6 +42,7 @@ Feitos em 22 de dezembro de 2026, em um GNOME Shell 51 isolado, sem tela física
 - Criar, editar, mover, redimensionar, recolher e excluir notas na área de trabalho.
 - Encerramento forçado do aplicativo e recuperação das notas no lugar.
 - Extensão desligada e religada com o aplicativo aberto.
+- Bloqueio e desbloqueio da tela, inclusive com o aplicativo iniciado durante o bloqueio.
 - Dois monitores virtuais e dois espaços de trabalho.
 - Temas claro e escuro, central em janela estreita e com 300 notas.
 - Lembrete com notificação, linha de comando e arquivo vinculado.

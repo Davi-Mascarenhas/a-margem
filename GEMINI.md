@@ -106,6 +106,7 @@ Versionamento semântico. O número fica em `amargem/__init__.py` e se repete em
 - Posições são relativas ao monitor e guardam o conector. Se o monitor sumir, a nota aparece em outro sem perder a posição original.
 - O desfoque do Shell é retangular; por isso, o estilo Vidro tem cantos quase retos. Janelas GTK são translúcidas, sem desfoque.
 - Tudo o que `enable()` cria precisa ser desfeito em `disable()`.
+- O Shell desliga as extensões ao bloquear a tela. O aplicativo escuta `org.gnome.Shell.ScreenShield` e só recorre às janelas se a extensão não voltar depois do desbloqueio.
 - Declare em `metadata.json` só as versões do Shell testadas.
 
 ## Entrelinhas
