@@ -29,7 +29,11 @@ STATUS_LABELS = {
 
 def bundled_extension() -> Path | None:
     root = Path(__file__).resolve().parent.parent
-    for path in (root / "extension" / UUID, root / UUID):
+    system = [
+        directory / "gnome-shell" / "extensions" / UUID
+        for directory in paths.data_dirs() if directory != paths.data_home()
+    ]
+    for path in (root / "extension" / UUID, *system):
         if (path / "metadata.json").is_file():
             return path
     return None
@@ -58,12 +62,23 @@ def needs_update() -> bool:
     return extension_version(installed) != extension_version(bundled)
 
 
-def enable_on_login() -> None:
-    """O GNOME Shell no Wayland só enxerga extensões novas depois de uma nova sessão."""
+def _shell_settings() -> Gio.Settings | None:
     source = Gio.SettingsSchemaSource.get_default()
     if source is None or source.lookup("org.gnome.shell", True) is None:
+        return None
+    return Gio.Settings.new("org.gnome.shell")
+
+
+def enabled_on_login() -> bool:
+    settings = _shell_settings()
+    return settings is not None and UUID in settings.get_strv("enabled-extensions")
+
+
+def enable_on_login() -> None:
+    """O GNOME Shell no Wayland só enxerga extensões novas depois de uma nova sessão."""
+    settings = _shell_settings()
+    if settings is None:
         return
-    settings = Gio.Settings.new("org.gnome.shell")
     enabled = settings.get_strv("enabled-extensions")
     if UUID not in enabled:
         settings.set_strv("enabled-extensions", [*enabled, UUID])

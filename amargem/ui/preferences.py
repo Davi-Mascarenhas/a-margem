@@ -399,7 +399,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
                 _("Outros programas"),
                 Adw.ActionRow(
                     title=_("Linha de comando"), subtitle_lines=2, subtitle_selectable=True,
-                    subtitle="echo “uma ideia” | a-margem --import-stdin"),
+                    subtitle="echo 'uma ideia' | a-margem --import-stdin"),
                 self._link_row(_("Documentação da integração"), _("Comandos e interface D-Bus"),
                                f"{REPOSITORY}/blob/main/docs/integracao-entrelinhas.md"),
             ),

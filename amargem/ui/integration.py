@@ -10,7 +10,10 @@ from ..i18n import _
 if TYPE_CHECKING:
     from ..app import Application
 
-ACTIONS = {"missing": _("Instalar"), "disabled": _("Ativar"), "update": _("Atualizar")}
+ACTIONS = {
+    "missing": _("Instalar"), "disabled": _("Ativar"), "waiting": _("Ativar"),
+    "update": _("Atualizar"),
+}
 
 
 class ExtensionRow(Adw.ActionRow):
@@ -42,6 +45,8 @@ class ExtensionRow(Adw.ActionRow):
         label = shell.STATUS_LABELS[state]
         if state != "missing" and shell.needs_update():
             state, label = "update", _("Há uma versão nova da extensão")
+        elif state == "relogin" and not shell.enabled_on_login():
+            state, label = "waiting", _("Instalada: ative para usar a partir da próxima sessão")
         self._state = state
         self.set_subtitle(label)
         self._button.set_visible(state in ACTIONS)
@@ -50,6 +55,10 @@ class ExtensionRow(Adw.ActionRow):
     def _act(self, _button: Gtk.Button) -> None:
         if self._state == "disabled":
             self._app.extension.enable(self._enabled)
+            return
+        if self._state == "waiting":
+            shell.enable_on_login()
+            self.refresh()
             return
         updating = self._state == "update"
         try:
