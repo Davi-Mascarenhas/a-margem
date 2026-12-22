@@ -1,0 +1,9 @@
+{
+  "uuid": "a-margem@davi-mascarenhas",
+  "name": "À Margem",
+  "description": "Notas do À Margem sobre o papel de parede, atrás das janelas. Requer o aplicativo À Margem.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "settings-schema": "org.gnome.shell.extensions.a-margem",
+  "url": "https://github.com/Davi-Mascarenhas/a-margem",
+  "version-name": "0.1.0"
+}
