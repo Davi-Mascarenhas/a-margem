@@ -1,6 +1,6 @@
 # Situação do projeto
 
-Atualizado em 22 de dezembro de 2026, na versão 0.1.0.
+Atualizado em 22 de dezembro de 2026, na versão 0.1.1.
 
 ## Implementado
 
@@ -43,6 +43,8 @@ Feitos em 22 de dezembro de 2026, em um GNOME Shell 51 isolado, sem tela física
 - Encerramento forçado do aplicativo e recuperação das notas no lugar.
 - Extensão desligada e religada com o aplicativo aberto.
 - Bloqueio e desbloqueio da tela, inclusive com o aplicativo iniciado durante o bloqueio.
+- Ativação da extensão sem o serviço auxiliar em execução, com ela ausente da sessão, desligada e com todas as extensões desativadas.
+- Apresentação, seis seções das configurações e diálogos, em tamanho padrão e mínimo.
 - Dois monitores virtuais e dois espaços de trabalho.
 - Temas claro e escuro, central em janela estreita e com 300 notas.
 - Lembrete com notificação, linha de comando e arquivo vinculado.
@@ -64,6 +66,7 @@ A RSS correspondente é maior (70 MB em segundo plano e cerca de 216 a 239 MB co
 
 Ainda por fazer:
 
+- Primeira ativação da extensão em uma sessão real, com novo login pelo botão **Encerrar sessão…**.
 - Uso prolongado em uma sessão real, com suspensão e troca física de monitores.
 - Instalação do `.deb` pelo gerenciador de pacotes.
 - Edição simultânea com o Entrelinhas verdadeiro.

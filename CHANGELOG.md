@@ -2,6 +2,20 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## 0.1.1 - 2026-12-22
+
+- Extensão detectada mesmo quando o serviço auxiliar do GNOME ainda não está em execução.
+- Ativação pelo aplicativo em um clique, inclusive com as extensões desativadas no sistema, e atalho para encerrar a sessão quando o Wayland exige.
+- Aviso na central quando as notas da área de trabalho estão abrindo em janelas.
+- Apresentação inicial refeita, com prévia da nota e rolagem em janelas baixas.
+- Configurações em janela própria, com as categorias ao lado.
+- Lembrete e histórico em janelas próprias, inteiras em qualquer tamanho de central.
+- Cores que o estilo escolhido não usa ficam desligadas, e o anel da cor escolhida não é mais cortado.
+- Título das notas ocupa a largura toda enquanto os controles estão ocultos.
+- Recolher uma nota não seleciona mais o título.
+- Estilo Livre: sem sombra no painel de aparência e com cartão mais leve na central.
+- A instalação local copia a extensão e deixa a ativação por conta do usuário.
+
 ## 0.1.0 - 2026-12-22
 
 - Oito tipos de nota: texto, tarefas, lembrete, imagem, links, código, contagem regressiva e Markdown.
