@@ -23,7 +23,7 @@ from .migrations import NewerSchemaError
 from .models import Note
 from .notebook import Notebook
 from .service import Service
-from .shell import ExtensionManager
+from .shell import ExtensionManager, ScreenLock
 from .storage import Storage
 
 log = logging.getLogger(__name__)
@@ -55,6 +55,7 @@ class Application(Adw.Application):
         self.note_windows: dict[str, Any] = {}
         self._shell_listeners: list[Callable[[], None]] = []
         self._fallback_source = 0
+        self.lock: ScreenLock | None = None
         self._startup_error = ""
         GLib.set_application_name(APP_NAME)
         GLib.set_prgname(APP_ID)
@@ -114,6 +115,7 @@ class Application(Adw.Application):
         if self.get_dbus_connection():
             self.service.export(self.get_dbus_connection())
         self.extension = ExtensionManager(self.get_dbus_connection())
+        self.lock = ScreenLock(self.get_dbus_connection(), self._lock_changed)
         self._add_actions()
         self._add_icons()
         self._apply_theme()
@@ -130,10 +132,14 @@ class Application(Adw.Application):
     def _after_startup(self) -> bool:
         self.notebook.check_reminders()
         self.notebook.storage.refresh_automatic_copy()
-        # Dá tempo para a extensão se apresentar antes de recorrer às janelas.
-        self._fallback_source = GLib.timeout_add(FALLBACK_DELAY, self._shell_did_not_answer)
+        self._wait_for_shell()
         self.sync_windows()
         return GLib.SOURCE_REMOVE
+
+    def _wait_for_shell(self) -> None:
+        """Dá tempo para a extensão se apresentar antes de recorrer às janelas."""
+        if not self.shell_active and not self._fallback_source:
+            self._fallback_source = GLib.timeout_add(FALLBACK_DELAY, self._shell_did_not_answer)
 
     def _shell_did_not_answer(self) -> bool:
         self._fallback_source = 0
@@ -323,19 +329,28 @@ class Application(Adw.Application):
         """Sem a extensão, notas da área de trabalho recorrem a janelas comuns."""
         return note.display_mode != "desktop" or not self.shell_active
 
+    @property
+    def _shell_may_return(self) -> bool:
+        """A extensão some no bloqueio da tela e volta sozinha depois dele."""
+        locked = bool(self.lock and self.lock.active)
+        return not self.shell_active and (locked or self._fallback_source != 0)
+
     def sync_windows(self, *, hiding: bool = False) -> None:
         hidden = self.config["notes_hidden"]
+        waiting = self._shell_may_return
         wanted = {
             note.id
             for note in self.notebook.visible()
             if not hidden
             and self.uses_window(note)
-            and (note.display_mode != "desktop" or not self._fallback_source)
+            and (note.display_mode != "desktop" or not waiting)
         }
         for note_id in wanted - self.note_windows.keys():
             self._create_window(note_id).present()
         for note_id, window in list(self.note_windows.items()):
             note = self.notebook.find(note_id)
+            if waiting and not hiding and note and note.display_mode == "desktop":
+                continue  # Nada muda até saber se a extensão volta.
             # Janelas abertas só para editar uma nota da área de trabalho continuam abertas.
             editing = note and self.shell_active and note.display_mode == "desktop"
             if note_id in wanted or (hidden and not hiding and note and note.is_open):
@@ -400,9 +415,15 @@ class Application(Adw.Application):
         if active and self._fallback_source:
             GLib.source_remove(self._fallback_source)
             self._fallback_source = 0
+        elif not active:
+            self._wait_for_shell()
         self.sync_windows()
         for listener in tuple(self._shell_listeners):
             listener()
+
+    def _lock_changed(self) -> None:
+        if not self.lock.active:
+            self._wait_for_shell()
 
     def watch_shell(self, listener: Callable[[], None]) -> Callable[[], None]:
         self._shell_listeners.append(listener)

@@ -1,14 +1,10 @@
 """Interface montada sem ser apresentada. Exige um monitor, mas não abre janelas."""
 
-import os
 import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
 from base import PNG, ProfileTestCase
-
-# Nada aqui deve alcançar o barramento da sessão nem uma instância em uso.
-os.environ["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"
 
 import gi
 

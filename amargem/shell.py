@@ -146,6 +146,45 @@ def shortcut_settings() -> Gio.Settings | None:
     return Gio.Settings.new_full(schema, None, None) if schema else None
 
 
+class ScreenLock:
+    """Acompanha o bloqueio da tela, durante o qual o GNOME Shell desliga as extensões."""
+
+    # org.gnome.ScreenSaver é um intermediário iniciado sob demanda; este nome é do próprio Shell.
+    NAME = "org.gnome.Shell.ScreenShield"
+    INTERFACE, PATH = "org.gnome.ScreenSaver", "/org/gnome/ScreenSaver"
+
+    def __init__(self, connection: Gio.DBusConnection | None, changed: Callable[[], None]):
+        self.active = False
+        self._changed = changed
+        if connection is None:
+            return
+        connection.signal_subscribe(
+            self.NAME, self.INTERFACE, "ActiveChanged", self.PATH, None, Gio.DBusSignalFlags.NONE,
+            lambda *args: self._set(args[5].unpack()[0]),
+        )
+        Gio.bus_watch_name_on_connection(
+            connection, self.NAME, Gio.BusNameWatcherFlags.NONE,
+            lambda *_args: self._ask(connection), lambda *_args: self._set(False),
+        )
+
+    def _ask(self, connection: Gio.DBusConnection) -> None:
+        def answered(_connection: Gio.DBusConnection, result: Gio.AsyncResult) -> None:
+            try:
+                self._set(connection.call_finish(result).unpack()[0])
+            except GLib.Error:
+                self._set(False)
+
+        connection.call(
+            self.NAME, self.PATH, self.INTERFACE, "GetActive", None, None,
+            Gio.DBusCallFlags.NO_AUTO_START, 3000, None, answered,
+        )
+
+    def _set(self, active: bool) -> None:
+        if active != self.active:
+            self.active = active
+            self._changed()
+
+
 class ExtensionManager:
     """Conversa com o GNOME Shell sem bloquear a interface."""
 
