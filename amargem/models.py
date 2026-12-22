@@ -189,14 +189,41 @@ def clean_changes(changes: dict[str, Any]) -> dict[str, Any]:
         elif name == "tags":
             value = clean_tags(value)
         elif name == "data":
-            if not isinstance(value, dict):
-                raise ValueError("data deve ser um objeto")
-            value = copy.deepcopy(value)
+            value = clean_data(value)
         elif name == "deleted_at":
             value = None if value is None else float(value)
         else:
             value = float(value)
         result[name] = value
+    return result
+
+
+def clean_data(value: Any) -> dict[str, Any]:
+    """Garante a forma das listas e cores que a interface usa sem conferir."""
+    from .palette import normalize_color
+
+    if not isinstance(value, dict):
+        raise ValueError("data deve ser um objeto")
+    result = copy.deepcopy(value)
+    for name, texts in (("items", ("id", "text")), ("links", ("id", "title", "url"))):
+        if name in result:
+            if not isinstance(result[name], list):
+                raise ValueError(f"{name} deve ser uma lista")
+            result[name] = [
+                {**{key: str(entry.get(key, "")) for key in texts}, "done": bool(entry.get("done"))}
+                if name == "items"
+                else {key: str(entry.get(key, "")) for key in texts}
+                for entry in result[name]
+                if isinstance(entry, dict)
+            ]
+            for entry in result[name]:
+                entry["id"] = entry["id"] or new_id()[:12]
+    if result.get("terminal_color"):
+        result["terminal_color"] = normalize_color(result["terminal_color"])
+    if result.get("target"):
+        result["target"] = datetime.fromisoformat(result["target"]).strftime("%Y-%m-%dT%H:%M")
+    if "image" in result and "/" in str(result["image"]):
+        raise ValueError("a imagem deve ser um nome da pasta interna")
     return result
 
 
