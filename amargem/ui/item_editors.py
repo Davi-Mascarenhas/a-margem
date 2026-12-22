@@ -11,6 +11,14 @@ from ..models import Note, new_item, new_link, progress
 from .text_editor import NoteTextView
 
 
+class DraggedItem(GObject.Object):
+    """Tipo próprio: como texto, o item cairia dentro do campo sob o ponteiro."""
+
+    def __init__(self, item_id: str):
+        super().__init__()
+        self.item_id = item_id
+
+
 class ItemText(NoteTextView):
     """Campo que cresce com o texto; o GtkTextView só mede a primeira linha antes de aparecer."""
 
@@ -71,21 +79,21 @@ class ItemRow(Gtk.Box):
     def _setup_drag(self, handle: Gtk.Widget) -> None:
         source = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
         source.connect(
-            "prepare", lambda *_args: Gdk.ContentProvider.new_for_value(f"item:{self.item_id}")
+            "prepare", lambda *_args: Gdk.ContentProvider.new_for_value(
+                DraggedItem(self.item_id)
+            )
         )
         source.connect("drag-begin", lambda drag, _d: drag.set_icon(Gtk.WidgetPaintable.new(self), 0, 0))
         handle.add_controller(source)
-        target = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+        target = Gtk.DropTarget.new(DraggedItem, Gdk.DragAction.MOVE)
         target.connect("enter", lambda *_args: self.add_css_class("drop-target") or Gdk.DragAction.MOVE)
         target.connect("leave", lambda *_args: self.remove_css_class("drop-target"))
         target.connect("drop", self._on_drop)
         self.add_controller(target)
 
-    def _on_drop(self, _target: Gtk.DropTarget, value: str, _x: float, _y: float) -> bool:
+    def _on_drop(self, _target: Gtk.DropTarget, value: DraggedItem, _x: float, _y: float) -> bool:
         self.remove_css_class("drop-target")
-        if not value.startswith("item:"):
-            return False
-        return self._editor.move_before(value.removeprefix("item:"), self.item_id)
+        return self._editor.move_before(value.item_id, self.item_id)
 
     @property
     def content(self) -> str:
