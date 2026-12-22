@@ -10,6 +10,7 @@ from unittest import mock
 
 # Antes de carregar o GTK: nada deve alcançar o barramento da sessão nem uma instância em uso.
 os.environ["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"
+os.environ["GSETTINGS_BACKEND"] = "memory"
 
 
 class ProfileTestCase(unittest.TestCase):

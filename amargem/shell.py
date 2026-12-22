@@ -11,16 +11,25 @@ from . import paths
 from .i18n import _
 
 UUID = "a-margem@davi-mascarenhas"
-SHELL_NAME = "org.gnome.Shell.Extensions"
-SHELL_PATH = "/org/gnome/Shell/Extensions"
-ACTIVE_STATE = 1
+SHELL_INTERFACE = "org.gnome.Shell.Extensions"
+SHELL_NAME, SHELL_PATH = "org.gnome.Shell", "/org/gnome/Shell"
+# O próprio Shell responde na hora. O serviço auxiliar só roda depois que alguém o ativa, por isso
+# precisa do início automático: sem ele, a extensão pareceria indisponível.
+SHELL_TARGETS = (
+    (SHELL_NAME, SHELL_PATH, Gio.DBusCallFlags.NO_AUTO_START),
+    (SHELL_INTERFACE, "/org/gnome/Shell/Extensions", Gio.DBusCallFlags.NONE),
+)
+ACTIVE_STATES = (1, 8)  # Ativa ou em ativação.
 SCHEMA = "org.gnome.shell.extensions.a-margem"
 
 STATUS_LABELS = {
     "active": _("Ativa: as notas ficam sobre o papel de parede"),
     "starting": _("Ligada, aguardando resposta do GNOME Shell"),
     "disabled": _("Instalada, mas desligada"),
-    "relogin": _("Instalada: saia da sessão e entre de novo para concluir"),
+    "user_disabled": _("As extensões do GNOME estão desativadas no sistema"),
+    "waiting": _("Instalada. Ative para fixar as notas sobre o papel de parede."),
+    "relogin": _("Ativada para a próxima sessão. No Wayland, o GNOME só carrega uma extensão nova "
+                 "após sair da sessão e entrar novamente."),
     "error": _("A extensão encontrou um erro no GNOME Shell"),
     "missing": _("Não instalada"),
     "unsupported": _("O GNOME Shell não está disponível nesta sessão"),
@@ -82,6 +91,20 @@ def enable_on_login() -> None:
     enabled = settings.get_strv("enabled-extensions")
     if UUID not in enabled:
         settings.set_strv("enabled-extensions", [*enabled, UUID])
+    disabled = settings.get_strv("disabled-extensions")
+    if UUID in disabled:
+        settings.set_strv("disabled-extensions", [name for name in disabled if name != UUID])
+
+
+def user_extensions_disabled() -> bool:
+    """Chave geral do GNOME, que desliga todas as extensões do usuário."""
+    settings = _shell_settings()
+    return settings is not None and settings.get_boolean("disable-user-extensions")
+
+
+def allow_user_extensions() -> None:
+    if user_extensions_disabled():
+        _shell_settings().set_boolean("disable-user-extensions", False)
 
 
 CONFLICT_SCHEMAS = (
@@ -188,23 +211,34 @@ class ScreenLock:
 class ExtensionManager:
     """Conversa com o GNOME Shell sem bloquear a interface."""
 
-    def __init__(self, connection: Gio.DBusConnection | None):
+    def __init__(self, connection: Gio.DBusConnection | None,
+                 changed: Callable[[], None] = lambda: None):
         self.connection = connection
+        self._changed = changed
+        if connection is not None:
+            connection.signal_subscribe(
+                SHELL_NAME, SHELL_INTERFACE, "ExtensionStateChanged", SHELL_PATH, UUID,
+                Gio.DBusSignalFlags.NONE, lambda *_args: self._changed(),
+            )
 
-    def _call(self, method: str, parameters: GLib.Variant, done: Callable) -> None:
-        if self.connection is None:
+    def _call(self, method: str, done: Callable[[GLib.Variant | None], None],
+              targets: tuple = SHELL_TARGETS) -> None:
+        if self.connection is None or not targets:
             done(None)
             return
+        (name, path, flags), *others = targets
 
-        def finished(connection, result):
+        def finished(connection: Gio.DBusConnection, result: Gio.AsyncResult) -> None:
             try:
-                done(connection.call_finish(result))
+                reply = connection.call_finish(result)
             except GLib.Error:
-                done(None)
+                self._call(method, done, tuple(others))
+            else:
+                done(reply)
 
         self.connection.call(
-            SHELL_NAME, SHELL_PATH, SHELL_NAME, method, parameters, None,
-            Gio.DBusCallFlags.NO_AUTO_START, 3000, None, finished,
+            name, path, SHELL_INTERFACE, method, GLib.Variant("(s)", (UUID,)), None,
+            flags, 5000, None, finished,
         )
 
     def status(self, registered: bool, done: Callable[[str], None]) -> None:
@@ -217,21 +251,48 @@ class ExtensionManager:
                 done("unsupported")
                 return
             info = reply.unpack()[0]
-            installed = installed_extension() is not None
-            if not info:
-                done("relogin" if installed else "missing")
+            if not info and installed_extension() is None:
+                done("missing")
+            elif user_extensions_disabled():
+                done("user_disabled")
+            elif not info:
+                done("relogin" if enabled_on_login() else "waiting")
             elif info.get("error"):
                 done("error")
-            elif info.get("state") == ACTIVE_STATE:
+            elif info.get("state") in ACTIVE_STATES:
                 done("starting")
             else:
                 done("disabled")
 
-        self._call("GetExtensionInfo", GLib.Variant("(s)", (UUID,)), answered)
+        self._call("GetExtensionInfo", answered)
 
     def enable(self, done: Callable[[bool], None]) -> None:
-        self._call(
-            "EnableExtension",
-            GLib.Variant("(s)", (UUID,)),
-            lambda reply: done(bool(reply and reply.unpack()[0])),
+        """Ativa agora, se o Shell já conhece a extensão, ou deixa pronta para a próxima sessão."""
+        allow_user_extensions()
+        enable_on_login()
+
+        def answered(reply: GLib.Variant | None) -> None:
+            done(bool(reply and reply.unpack()[0]))
+            self._changed()
+
+        self._call("EnableExtension", answered)
+
+    def log_out(self, done: Callable[[bool], None]) -> None:
+        """Abre a confirmação do próprio GNOME; nada se encerra sem a resposta do usuário."""
+        if self.connection is None:
+            done(False)
+            return
+
+        def finished(connection: Gio.DBusConnection, result: Gio.AsyncResult) -> None:
+            try:
+                connection.call_finish(result)
+            except GLib.Error as error:
+                # O gerenciador pode só responder depois da decisão do usuário.
+                done(error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.TIMED_OUT))
+            else:
+                done(True)
+
+        self.connection.call(
+            "org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager",
+            "Logout", GLib.Variant("(u)", (0,)), None, Gio.DBusCallFlags.NONE, -1, None, finished,
         )

@@ -28,7 +28,7 @@ class FakeApplication(Adw.Application):
         self.notebook = notebook
         self.config = notebook.config
         self.extension = ExtensionManager(None)
-        self.shell_active = False
+        self.shell_active = self.shell_may_return = False
         self.opened = []
         self.open_note = self.present_note = self.opened.append
         self.new_note = lambda kind=None: notebook.create(kind)

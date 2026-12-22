@@ -114,7 +114,7 @@ class Application(Adw.Application):
         )
         if self.get_dbus_connection():
             self.service.export(self.get_dbus_connection())
-        self.extension = ExtensionManager(self.get_dbus_connection())
+        self.extension = ExtensionManager(self.get_dbus_connection(), self._notify_shell)
         self.lock = ScreenLock(self.get_dbus_connection(), self._lock_changed)
         self._add_actions()
         self._add_icons()
@@ -144,6 +144,7 @@ class Application(Adw.Application):
     def _shell_did_not_answer(self) -> bool:
         self._fallback_source = 0
         self.sync_windows()
+        self._notify_shell()
         return GLib.SOURCE_REMOVE
 
     def do_shutdown(self) -> None:
@@ -330,14 +331,14 @@ class Application(Adw.Application):
         return note.display_mode != "desktop" or not self.shell_active
 
     @property
-    def _shell_may_return(self) -> bool:
+    def shell_may_return(self) -> bool:
         """A extensão some no bloqueio da tela e volta sozinha depois dele."""
         locked = bool(self.lock and self.lock.active)
         return not self.shell_active and (locked or self._fallback_source != 0)
 
     def sync_windows(self, *, hiding: bool = False) -> None:
         hidden = self.config["notes_hidden"]
-        waiting = self._shell_may_return
+        waiting = self.shell_may_return
         wanted = {
             note.id
             for note in self.notebook.visible()
@@ -418,6 +419,9 @@ class Application(Adw.Application):
         elif not active:
             self._wait_for_shell()
         self.sync_windows()
+        self._notify_shell()
+
+    def _notify_shell(self) -> None:
         for listener in tuple(self._shell_listeners):
             listener()
 
