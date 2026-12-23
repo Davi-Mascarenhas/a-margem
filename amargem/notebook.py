@@ -18,6 +18,7 @@ from .models import (
     REVISION_FIELDS,
     Note,
     clean_changes,
+    clean_received,
     default_data,
     new_id,
     now,
@@ -156,6 +157,14 @@ class Notebook(GObject.Object):
             link = new_link(title, normalize_url(text))
             return self.create("links", data={"links": [link]}, title=title, **values)
         return self.create(values.pop("kind", "text"), body=text, title=title, **values)
+
+    def receive(self, text: str, title: str = "", source: str = "", kind: str = "text") -> Note:
+        """Cria uma nota com o texto de outro programa, inteiro ou recusado."""
+        text = clean_received(text)
+        values: dict[str, Any] = {"tags": [source] if source.strip() else []}
+        if kind == "markdown":
+            values |= {"kind": kind, "data": {"preview": True}}
+        return self.create_from_text(text, title.strip()[:200], **values)
 
     def create_image(self, content: bytes, **values: Any) -> Note:
         data = images.store(content)

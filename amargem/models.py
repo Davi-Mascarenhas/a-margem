@@ -58,11 +58,42 @@ MIN_WIDTH, MIN_HEIGHT = 160, 90
 MAX_WIDTH, MAX_HEIGHT = 1600, 1600
 MIN_FONT, MAX_FONT = 9, 40
 MIN_OPACITY = 0.3
+# Textos enviados por outros programas. O Entrelinhas confere o mesmo limite antes de enviar.
+RECEIVE_LIMIT = 1200
 
 # Campos que compõem o histórico de alterações.
 REVISION_FIELDS = (
     "title", "body", "data", "color", "style", "opacity", "font_family", "font_size", "align",
 )
+
+
+class TextTooLongError(ValueError):
+    def __init__(self, count: int):
+        self.count = count
+        super().__init__(
+            _("O texto tem {count} caracteres e uma nota recebe até {limit}. Envie um trecho "
+              "menor.").format(count=f"{count:_}".replace("_", "."),
+                               limit=f"{RECEIVE_LIMIT:_}".replace("_", "."))
+        )
+
+
+def clean_received(text: str) -> str:
+    """Prepara e confere um texto vindo de fora, sem nunca cortá-lo.
+
+    A contagem é a de `docs/integracao-entrelinhas.md`: sem NUL, com quebras de linha em LF, sem
+    linhas vazias nas pontas, e então um por ponto de código Unicode.
+    """
+    text = text.replace("\0", "").replace("\r\n", "\n").replace("\r", "\n").strip("\n")
+    if not text.strip():
+        raise ValueError(_("Nenhum texto recebido."))
+    if len(text) > RECEIVE_LIMIT:
+        raise TextTooLongError(len(text))
+    return text
+
+
+def painted(note: "Note", color: str) -> dict[str, Any]:
+    """Mudanças para dar uma cor à nota; na atmosfera ela não apareceria, então vira Papel."""
+    return {"color": color, **({"style": "paper"} if note.style == "atmosphere" else {})}
 
 
 def new_id() -> str:
