@@ -29,7 +29,8 @@ janelas GTK (amargem/ui) ──────────────────�
 - `edit()` agenda a gravação da digitação (400 ms); `update()` grava na hora.
 - A extensão desenha e recebe eventos, sem acessar o banco. Ela se registra com `RegisterShell`; se sumir, o aplicativo abre as notas em janelas.
 - O indicador acompanha o processo: some quando o aplicativo é encerrado e volta quando ele inicia.
-- `palette.appearance()` calcula as cores usadas nos dois lados.
+- `palette.appearance()` calcula as cores das notas usadas nos dois lados; `atmosphere.py` guarda as seis atmosferas da interface.
+- `sync.py` lê e escreve o arquivo de preferências em comum com o Entrelinhas. Só mudanças feitas pelo usuário deste lado são gravadas.
 
 ## Estrutura
 
@@ -40,9 +41,11 @@ janelas GTK (amargem/ui) ──────────────────�
 | `amargem/storage.py`, `migrations.py` | Banco, histórico e migrações |
 | `amargem/reminders.py`, `linked.py`, `images.py` | Lembretes, arquivos vinculados e imagens |
 | `amargem/exchange.py` | Importação, exportação e backup |
-| `amargem/entrelinhas.py` | Integração com o Entrelinhas |
+| `amargem/atmosphere.py`, `palette.py` | Atmosferas, cores e contraste |
+| `amargem/sync.py` | Aparência sincronizada com o Entrelinhas |
+| `amargem/entrelinhas.py` | Detecção, leitura das preferências e envio ao Entrelinhas |
 | `amargem/shell.py` | Estado, instalação e atalhos da extensão |
-| `amargem/ui/` | Central, janela de nota, diálogos e configurações |
+| `amargem/ui/` | Mural, janela de nota, diálogos, configurações e botão de envio |
 | `extension/` | Extensão do GNOME Shell |
 | `data/` | Ícones, `.desktop`, AppStream e serviços D-Bus |
 | `scripts/` | Instalação local, extensão e pacote |
@@ -70,12 +73,15 @@ Os testes de interface precisam de um monitor, mas não abrem janelas. A extens�
 
 ## Direção artística
 
-- Papelaria contemporânea e design editorial: superfícies neutras, tons pastéis e verde-sálvia.
-- Títulos da interface com serifa; o resto com a fonte do sistema.
+- A mesma identidade do Entrelinhas: seis atmosferas, com as cores de lá em `atmosphere.py`. Nada de cor fixa na interface; use as variáveis de `ui/looks.py`.
+- A tela inicial é o mural. Pesquisa, filtros, etiquetas e configurações ficam na barra lateral, fechada por padrão, que desliza por cima sem mover as notas.
+- Notas novas usam o estilo Atmosfera. Uma nota existente só muda de aparência a pedido do usuário.
+- Títulos e frases de abertura com serifa; o resto com a fonte do sistema.
+- Botão de envio: só a seta em repouso; nome e cor de destaque no ponteiro e no foco de teclado. Sucesso só depois de confirmado.
 - Ícones simbólicos do GNOME. Nunca emojis como ícones.
 - Animações entre 100 e 200 ms, desligáveis.
-- Contraste mínimo de 4,5:1 no texto das notas, garantido em `palette.py`.
-- Evitar gradientes, excesso de bordas, cartões dentro de cartões e textos enormes.
+- Contraste mínimo de 4,5:1 nos textos das notas e da interface, garantido em `palette.py` e `atmosphere.py`.
+- O degradê suave do mural é o único. Evitar excesso de bordas, cartões dentro de cartões e textos enormes.
 
 ## Regras de desenvolvimento
 
@@ -111,11 +117,12 @@ Versionamento semântico. O número fica em `amargem/__init__.py` e se repete em
 - O Shell desliga as extensões ao bloquear a tela. O aplicativo escuta `org.gnome.Shell.ScreenShield` e só recorre às janelas se a extensão não voltar depois do desbloqueio.
 - `org.gnome.Shell.Extensions` é um serviço auxiliar iniciado sob demanda. Consulte primeiro `/org/gnome/Shell`, do próprio Shell, que está sempre no ar.
 - Diálogos embutidos encolhem com a central. Conteúdo maior usa `AuxiliaryWindow`, em `ui/modal.py`; alertas curtos continuam nativos.
+- Para soltar o que uma janela conectou, use `unrealize`: `destroy` só chega quando mais nada a referencia.
 - Declare em `metadata.json` só as versões do Shell testadas.
 
 ## Entrelinhas
 
-Integração opcional, descrita em `docs/integracao-entrelinhas.md`. O repositório e os dados do Entrelinhas são somente leitura para este projeto; qualquer mudança lá precisa de autorização do desenvolvedor.
+Integração opcional. O contrato (arquivo `sync.json`, contagem dos 1.200 caracteres, comandos e códigos de erro) está em `docs/integracao-entrelinhas.md`; mudanças nele precisam continuar legíveis para a versão anterior. O repositório e os dados do Entrelinhas são somente leitura para este projeto; qualquer mudança lá precisa de autorização do desenvolvedor.
 
 ## Decisões
 
