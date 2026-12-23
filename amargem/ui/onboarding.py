@@ -78,7 +78,7 @@ class OnboardingWindow(AuxiliaryWindow):
         self.set_default_widget(self._next)
         # Fechar de qualquer maneira conta como visto: a apresentação não volta sozinha.
         self.connect("close-request", lambda _window: self.config.update(
-            {"onboarding_done": True, "entrelinhas_suggested": True}) or False)
+            {"onboarding_done": True}) or False)
         self._go(0)
 
     def _go(self, step: int) -> None:

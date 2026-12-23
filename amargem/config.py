@@ -8,20 +8,23 @@ from collections.abc import Callable
 from typing import Any
 
 from . import paths
+from .atmosphere import THEMES
 from .models import DISPLAY_MODES, FONTS, KINDS, MAX_FONT, MIN_FONT, MIN_OPACITY, STYLES
 from .palette import normalize_color
 
 log = logging.getLogger(__name__)
 
 DEFAULTS: dict[str, Any] = {
+    "settings_version": 2,
     "theme": "system",
     "close_behavior": "background",
     "default_kind": "text",
     "default_color": "#FFF0B8",
     "rotate_colors": False,
-    "default_style": "paper",
+    "default_style": "atmosphere",
     "default_font": "sans",
     "default_font_size": 14,
+    "cursor": "thin",
     "default_opacity": 1.0,
     "default_mode": "desktop",
     "animations": True,
@@ -35,17 +38,18 @@ DEFAULTS: dict[str, Any] = {
     "layout": "grid",
     "sort": "updated",
     "onboarding_done": False,
-    "entrelinhas_suggested": False,
+    "sync_offered": False,
     "window_width": 1080,
     "window_height": 720,
 }
 CHOICES: dict[str, tuple[str, ...]] = {
-    "theme": ("system", "light", "dark"),
+    "theme": THEMES,
     "close_behavior": ("background", "quit"),
     "default_kind": KINDS,
     "default_style": STYLES,
     "default_font": FONTS,
     "default_mode": DISPLAY_MODES,
+    "cursor": ("block", "thin"),
     "new_note_workspace": ("all", "current"),
     "layout": ("grid", "list"),
     "sort": ("updated", "created", "title", "color"),
@@ -54,9 +58,22 @@ RANGES: dict[str, tuple[float, float]] = {
     "default_font_size": (MIN_FONT, MAX_FONT),
     "default_opacity": (MIN_OPACITY, 1.0),
     "grid_size": (8, 80),
+    "settings_version": (2, 2),
     "window_width": (360, 6000),
     "window_height": (300, 4000),
 }
+
+
+def _upgrade(stored: dict[str, Any]) -> dict[str, Any]:
+    """Leva à Atmosfera quem usava o visual de fábrica da 0.1; escolhas próprias ficam como estão."""
+    if "settings_version" in stored:
+        return stored
+    factory = {"default_style": "paper", "default_color": "#FFF0B8", "rotate_colors": False}
+    untouched = all(stored.get(name, value) == value for name, value in factory.items())
+    if untouched:
+        return {name: value for name, value in stored.items() if name != "default_style"}
+    # Sem estilo gravado, valia o Papel.
+    return {"default_style": "paper", **stored}
 
 
 def clean(name: str, value: Any) -> Any:
@@ -96,7 +113,7 @@ class Config:
             log.warning("Configurações ilegíveis; usando os valores padrão.")
             return
         if isinstance(stored, dict):
-            self.values.update(_valid(stored))
+            self.values.update(_valid(_upgrade(stored)))
 
     def __getitem__(self, name: str) -> Any:
         return self.values[name]
@@ -117,7 +134,7 @@ class Config:
 
     def replace(self, stored: dict[str, Any]) -> None:
         """Aplica preferências de um backup, ignorando chaves que não existem mais."""
-        self.update({**DEFAULTS, **_valid(stored)})
+        self.update({**DEFAULTS, **_valid(_upgrade(stored))})
 
     def connect(self, listener: Callable[[str], None]) -> Callable[[], None]:
         self._listeners.append(listener)

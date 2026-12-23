@@ -89,6 +89,16 @@ def rgba(color: str, alpha: float) -> str:
 def appearance(color: str, style: str, opacity: float, data: dict | None = None) -> dict[str, str]:
     """Cores finais de uma nota, compartilhadas pelo GTK e pela extensão."""
     data = data or {}
+    if style == "atmosphere":
+        # Acompanha a atmosfera do aplicativo; a cor da nota fica guardada para os outros estilos.
+        from .atmosphere import current
+
+        look = current()
+        return {
+            "background": look.surface, "background_css": rgba(look.surface, opacity),
+            "ink": look.text, "secondary": look.muted, "border_css": rgba(look.border, 1),
+            "shadow_css": rgba("#000000", 0.75),
+        }
     if style == "terminal":
         # A cor da nota só vira o fundo do terminal quando for escura.
         background = color if is_dark(color) else TERMINAL_BACKGROUND

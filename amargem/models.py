@@ -9,7 +9,7 @@ from typing import Any
 from .i18n import _
 
 KINDS = ("text", "checklist", "reminder", "image", "links", "code", "countdown", "markdown")
-STYLES = ("paper", "glass", "free", "terminal")
+STYLES = ("atmosphere", "paper", "glass", "free", "terminal")
 DISPLAY_MODES = ("desktop", "floating", "above")
 ALIGNMENTS = ("left", "center", "right")
 FONTS = ("sans", "serif", "mono")
@@ -26,6 +26,7 @@ KIND_LABELS = {
     "markdown": _("Markdown"),
 }
 STYLE_LABELS = {
+    "atmosphere": _("Atmosfera"),
     "paper": _("Papel"),
     "glass": _("Vidro"),
     "free": _("Livre"),
