@@ -2,6 +2,11 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## 0.2.2 - 2026-12-23
+
+- Configurações na mesma caixa do Entrelinhas: fixa sobre a janela, com o fundo escurecido e desfocado, sombra, categorias ao lado, listas e botões em caixas e réguas para tamanho e opacidade. Fecha com Esc, Ctrl+W ou um clique fora.
+- Fechar a janela principal com um diálogo aberto fecha só o diálogo, sem deixar a central parada.
+
 ## 0.2.1 - 2026-12-23
 
 - Botões da barra lateral e de nova nota em uma faixa própria, abaixo da barra de título, com o nome da seção e a quantidade de notas.

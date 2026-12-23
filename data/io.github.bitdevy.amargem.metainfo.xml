@@ -25,6 +25,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.2" date="2026-12-23">
+      <description>
+        <p>Configurações na mesma caixa do Entrelinhas, fixa sobre a janela principal.</p>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-23">
       <description>
         <p>Botões do mural fora da barra de título, configurações mais próximas do Entrelinhas e aviso claro quando a extensão espera um novo login.</p>
