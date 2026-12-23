@@ -9,14 +9,17 @@ Notas adesivas para a área de trabalho do GNOME. Ficam sobre o papel de parede,
 ## O que faz
 
 - Texto, listas de tarefas, lembretes, imagens, links, código, contagem regressiva e Markdown.
-- Quatro estilos: Papel, Vidro, Livre e Terminal.
+- Cinco estilos: Atmosfera, Papel, Vidro, Livre e Terminal.
+- Seis atmosferas para o aplicativo inteiro: Claro, Escuro, Sépia Noturno, Carmim, Pride e Maré.
 - Cor, fonte, tamanho e opacidade próprios em cada nota.
 - Três lugares: na área de trabalho, em janela ou sempre visível.
-- Central com pesquisa, etiquetas, filtros, favoritas, arquivo e lixeira.
+- Mural com todas as notas; pesquisa, etiquetas, filtros, arquivo e lixeira ficam na barra lateral.
 - Histórico, modelos, backup, importação e exportação em TXT, Markdown e JSON.
 - Tudo salvo no próprio computador. Sem conta, sem internet, sem telemetria.
 
-![Central de notas](docs/imagens/central.png)
+![Mural de notas](docs/imagens/central.png)
+
+![Barra lateral aberta, em Sépia Noturno](docs/imagens/central-escura.png)
 
 ## Instalar
 
@@ -25,7 +28,7 @@ Requisitos: Python 3.12, GTK 4.16, Libadwaita 1.7 e PyGObject. A extensão foi v
 Baixe o pacote em [Releases](https://github.com/Davi-Mascarenhas/a-margem/releases) e instale:
 
 ```sh
-sudo apt install ./a-margem_0.1.2_all.deb
+sudo apt install ./a-margem_0.2.0_all.deb
 ```
 
 Ou, a partir do repositório, instale só para o seu usuário, sem `sudo`:
@@ -56,6 +59,7 @@ scripts/install-extension.sh   # opcional, só para o seu usuário
 | Ctrl+Alt+V | Nota com o conteúdo copiado |
 | Ctrl+Alt+H | Mostrar ou ocultar todas |
 | Ctrl+Alt+M | Abrir a central |
+| F9 | Abrir ou fechar a barra lateral |
 | Ctrl+N, F, D | Nova nota, pesquisar, duplicar |
 | Ctrl+Z, Ctrl+Shift+Z | Desfazer, refazer |
 | Ctrl+, | Configurações |
@@ -79,7 +83,7 @@ Remover o programa não apaga nenhum dos dois.
 
 ## Entrelinhas
 
-Quando uma nota pedir mais espaço, continue no [Entrelinhas](https://github.com/Davi-Mascarenhas/entrelinhas). A integração é opcional e está descrita em [docs/integracao-entrelinhas.md](docs/integracao-entrelinhas.md).
+Quando uma nota pedir mais espaço, a seta no canto a leva ao [Entrelinhas](https://github.com/Davi-Mascarenhas/entrelinhas), e a nota continua aqui. Também dá para usar a mesma aparência nos dois. Tudo é opcional, fica em **Configurações > Entrelinhas** e está descrito em [docs/integracao-entrelinhas.md](docs/integracao-entrelinhas.md).
 
 ## Desenvolvimento
 

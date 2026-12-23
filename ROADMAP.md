@@ -1,20 +1,21 @@
 # Situação do projeto
 
-Atualizado em 23 de dezembro de 2026, na versão 0.1.2.
+Atualizado em 23 de dezembro de 2026, na versão 0.2.0.
 
 ## Implementado
 
 - Persistência em SQLite, migrações, histórico e cópia automática diária.
-- Oito tipos de nota e quatro estilos, na extensão e em janelas.
+- Oito tipos de nota e cinco estilos, na extensão e em janelas.
 - Extensão: camada na área de trabalho, atalhos globais, indicador, vários monitores e espaços de trabalho.
-- Central, configurações e apresentação inicial.
+- Seis atmosferas em toda a interface e nas notas da área de trabalho.
+- Mural com barra lateral, configurações e apresentação inicial.
 - Lembretes, contagem regressiva, modelos, etiquetas, lixeira, backup, importação e exportação.
-- Integração com o Entrelinhas do lado do À Margem.
+- Entrelinhas, do lado do À Margem: aparência sincronizada, envio de notas com confirmação e recebimento com limite de 1.200 caracteres.
 - Pacote `.deb`, instalação local sem `sudo`, ícone, metadados AppStream e ativação por D-Bus.
 
 ## Pendente
 
-- Enviar um trecho direto do Entrelinhas. Exige uma mudança lá; o contrato está em `docs/integracao-entrelinhas.md`.
+- O outro lado da sincronização: o Entrelinhas ainda não lê `sync.json` nem tem o botão para enviar textos. O contrato está em `docs/integracao-entrelinhas.md`.
 - Desfoque nas janelas do estilo Vidro. O GTK não oferece esse recurso no Wayland.
 - Cantos arredondados no desfoque da extensão.
 - Traduções. As mensagens já passam por `gettext`; faltam os catálogos.
@@ -36,7 +37,18 @@ Atualizado em 23 de dezembro de 2026, na versão 0.1.2.
 
 ## Testes
 
-Feitos em 22 e 23 de dezembro de 2026, em um GNOME Shell 51 isolado, sem tela física e com perfil temporário:
+Feitos na 0.2.0, em um GNOME Shell 51 isolado, sem tela física, com perfil temporário e desenho por software:
+
+- Mural, configurações, apresentação e notas da extensão nas seis atmosferas; mural, configurações e apresentação também em janela estreita.
+- Contraste de 4,5:1 calculado para os textos de cada atmosfera, inclusive no ponto mais claro do mural.
+- Barra lateral, pesquisa e configurações percorridas só com o teclado.
+- Envio ao Entrelinhas verdadeiro, em perfil temporário, com ele fechado e aberto, e falha simulada na extensão.
+- Linha de comando e D-Bus com 1.200 e 1.201 caracteres, emojis, CRLF e UTF-8 inválido.
+- Atualização de um perfil da 0.1.2, com as notas idênticas.
+- Mural com 300 notas: abertura, rolagem até o fim e troca de atmosfera sem demora perceptível.
+- Arquivo de sincronização ausente, inválido, de versão futura e disputado por outro processo.
+
+Feitos nas versões 0.1, em 22 e 23 de dezembro de 2026, em um GNOME Shell 51 isolado, sem tela física e com perfil temporário:
 
 - Testes automatizados de dados, D-Bus, extensão e interface.
 - Criar, editar, mover, redimensionar, recolher e excluir notas na área de trabalho.
@@ -54,7 +66,7 @@ Feitos em 22 e 23 de dezembro de 2026, em um GNOME Shell 51 isolado, sem tela f�
 - Conteúdo do `.deb` extraído e executado sem instalação.
 - Instalação local, atualização e remoção, com as notas preservadas.
 
-Medidas nesse ambiente:
+Medidas na 0.1, nesse ambiente; ainda não foram refeitas na 0.2.0:
 
 | Medida | 8 notas | 300 notas |
 | --- | --- | --- |
@@ -71,11 +83,12 @@ Ainda por fazer:
 - Primeira ativação da extensão em uma sessão real, com novo login pelo botão **Encerrar sessão…**.
 - Uso prolongado em uma sessão real, com suspensão e troca física de monitores.
 - Instalação do `.deb` pelo gerenciador de pacotes.
-- Edição simultânea com o Entrelinhas verdadeiro.
+- Sincronização com um Entrelinhas que já conheça o contrato.
+- Edição simultânea de uma nota vinculada com o Entrelinhas verdadeiro.
 - Leitor de tela.
 
 ## Próximos passos
 
 1. Usar no dia a dia por algumas semanas e corrigir o que aparecer.
 2. Validar a instalação do `.deb` e a extensão em uma sessão real.
-3. Combinar com o Entrelinhas o envio de trechos.
+3. Levar o contrato de sincronização e envio ao Entrelinhas.
