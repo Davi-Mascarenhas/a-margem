@@ -79,7 +79,7 @@ class AMargemNoteActor extends St.Widget {
         this._header.add_child(this._title);
         this._header.add_child(this._titleEntry);
 
-        this._controls = new St.BoxLayout({opacity: 0});
+        this._controls = new St.BoxLayout({opacity: 0, visible: false});
         this._collapse = iconButton('pan-up-symbolic', 'Recolher', () =>
             this.client.update(this.note.id, {is_collapsed: !this.note.is_collapsed}));
         this._menuButton = iconButton('view-more-symbolic', 'Opções da nota', () => this.openMenu());
@@ -170,11 +170,11 @@ class AMargemNoteActor extends St.Widget {
             y_align: Clutter.ActorAlign.CENTER,
         }));
         this._footer.add_child(new St.Label({
-            text: snoozed ? `Adiado: ${label}` : label,
+            text: snoozed ? `Adiado: ${label}` : label, style_class: 'a-margem-reminder',
             style: `${color} ${size}${waiting ? ' font-weight: 700;' : ''}`,
             x_expand: true, y_align: Clutter.ActorAlign.CENTER,
         }));
-        this._reminderActions = new St.BoxLayout({style_class: 'a-margem-row'});
+        this._reminderActions = new St.BoxLayout({style_class: 'a-margem-row', visible: false});
         const actions = [
             ['Adiar', 'Adiar por 10 minutos', 'SnoozeReminder', '(si)', [this.note.id, 10]],
             ['Concluir', 'Concluir lembrete', 'FinishReminder', '(s)', [this.note.id]],
@@ -196,13 +196,21 @@ class AMargemNoteActor extends St.Widget {
     }
 
     _syncControls() {
-        const opacity = this.active ? 255 : 0;
-        const duration = this.layer.settings.animations ? FADE : 0;
-        this._controls.ease({opacity, duration, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        const {active} = this;
+        // Transparentes, os controles ainda ocupariam espaço e cortariam o título.
+        if (active)
+            this._controls.show();
+        this._controls.ease({
+            opacity: active ? 255 : 0,
+            duration: this.layer.settings.animations ? FADE : 0,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onComplete: () => (this._controls.visible = active),
+        });
         this._title.opacity = this.note.title ? 255 : 0;
-        this._content?.setActive?.(this.active);
+        this._content?.setActive?.(active);
         const waiting = this.note.reminder_fired && !this.note.reminder_snooze;
-        this._reminderActions?.set_opacity(this.active || waiting ? 255 : 0);
+        if (this._reminderActions)
+            this._reminderActions.visible = active || waiting;
     }
 
     _syncFocus() {

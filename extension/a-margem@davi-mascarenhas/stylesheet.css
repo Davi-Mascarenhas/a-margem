@@ -32,6 +32,8 @@
 .a-margem-link:hover, .a-margem-link:focus { background-color: rgba(128, 128, 128, 0.18); }
 .a-margem-chip { padding: 3px 8px; border-radius: 7px; background-color: rgba(128, 128, 128, 0.16); }
 .a-margem-chip:hover, .a-margem-chip:focus { background-color: rgba(128, 128, 128, 0.3); }
+/* A mesma altura dos botões: o rodapé não muda quando eles aparecem. */
+.a-margem-reminder { padding: 3px 0; }
 .a-margem-units { spacing: 18px; }
 .a-margem-unit-number { font-weight: 300; }
 .a-margem-image { background-size: contain; border-radius: 6px; }
