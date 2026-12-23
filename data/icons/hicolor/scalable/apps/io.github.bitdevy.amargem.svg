@@ -1,16 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <title>À Margem</title>
-  <!-- Folha com margem e uma pequena nota pousada sobre ela. -->
-  <rect x="20" y="11" width="88" height="108" rx="11" fill="#c9ccc3"/>
-  <rect x="20" y="9" width="88" height="107" rx="11" fill="#fbfaf6"/>
-  <rect x="20.75" y="9.750" width="86.500" height="105.500" rx="10.250" fill="none" stroke="#b9bdb1" stroke-width="1.500"/>
-  <path d="M46 9v107" stroke="#a9b99e" stroke-width="2.500"/>
-  <g stroke="#d5d7cf" stroke-width="4" stroke-linecap="round">
-    <path d="M60 30h34M60 44h26"/>
-    <path d="M78 86h16M78 100h10"/>
+  <!-- Folha com margem e uma pequena nota pousada sobre ela, centradas pelo conjunto. -->
+  <g transform="translate(5 0)">
+    <rect x="20" y="11" width="88" height="108" rx="11" fill="#c9ccc3"/>
+    <rect x="20" y="9" width="88" height="107" rx="11" fill="#fbfaf6"/>
+    <rect x="20.75" y="9.750" width="86.500" height="105.500" rx="10.250" fill="none" stroke="#b9bdb1" stroke-width="1.500"/>
+    <path d="M46 9v107" stroke="#a9b99e" stroke-width="2.500"/>
+    <g stroke="#d5d7cf" stroke-width="4" stroke-linecap="round">
+      <path d="M60 30h34M60 44h26"/>
+      <path d="M78 86h16M78 100h10"/>
+    </g>
+    <path d="M15 57h43a5 5 0 0 1 5 5v43a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5V62a5 5 0 0 1 5-5z" fill="#292c27" opacity=".14"/>
+    <path d="M15 53h43a5 5 0 0 1 5 5v31L46 106H15a5 5 0 0 1-5-5V58a5 5 0 0 1 5-5z" fill="#ffe89e"/>
+    <path d="M63 89 46 106V94a5 5 0 0 1 5-5z" fill="#e3c35f"/>
+    <path d="M21 67h30M21 78h20" stroke="#607653" stroke-width="4.500" stroke-linecap="round"/>
   </g>
-  <path d="M15 57h43a5 5 0 0 1 5 5v43a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5V62a5 5 0 0 1 5-5z" fill="#292c27" opacity=".14"/>
-  <path d="M15 53h43a5 5 0 0 1 5 5v31L46 106H15a5 5 0 0 1-5-5V58a5 5 0 0 1 5-5z" fill="#ffe89e"/>
-  <path d="M63 89 46 106V94a5 5 0 0 1 5-5z" fill="#e3c35f"/>
-  <path d="M21 67h30M21 78h20" stroke="#607653" stroke-width="4.500" stroke-linecap="round"/>
 </svg>
