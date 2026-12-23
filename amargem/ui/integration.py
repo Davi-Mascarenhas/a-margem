@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from gi.repository import Adw, Gtk
 
-from .. import entrelinhas, shell
+from .. import __version__, entrelinhas, shell
 from ..atmosphere import resolve
 from ..i18n import _
 from ..sync import SyncError, to_local
@@ -16,8 +16,10 @@ if TYPE_CHECKING:
 ACTIONS = {
     "missing": _("Instalar"), "disabled": _("Ativar"), "waiting": _("Ativar"),
     "user_disabled": _("Ativar"), "update": _("Atualizar"), "relogin": _("Encerrar sessão…"),
+    "outdated": _("Encerrar sessão…"),
 }
 ENABLE_STATES = ("disabled", "waiting", "user_disabled")
+LOGIN_STATES = ("relogin", "outdated")
 
 
 SYNC_ERRORS = {
@@ -123,7 +125,7 @@ class ExtensionRow(Adw.PreferencesRow):
         self._button = Gtk.Button(halign=Gtk.Align.START, visible=False, margin_top=8)
         self._button.connect("clicked", self._act)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, margin_top=12,
-                      margin_bottom=12, margin_start=12, margin_end=12)
+                      margin_bottom=12, css_classes=["extension-row"])
         for widget in (Gtk.Label(label=self.get_title(), xalign=0, wrap=True), self._subtitle,
                        self._button):
             box.append(widget)
@@ -146,10 +148,15 @@ class ExtensionRow(Adw.PreferencesRow):
 
     def _show(self, state: str) -> None:
         label = shell.STATUS_LABELS[state]
+        running = self._app.service.shell_info.get("version", "") if state == "active" else ""
         if state != "missing" and shell.needs_update():
             state, label = "update", _("Há uma versão nova da extensão")
         elif state in ENABLE_STATES and self._refused:
             label = _("O GNOME recusou a ativação. Verifique o aplicativo Extensões.")
+        elif running and running != __version__:
+            state, label = "outdated", _("Ativa na versão {version}. Saia da sessão e entre "
+                                         "novamente para concluir a atualização.").format(
+                                             version=running)
         self._display(state, label)
 
     def _display(self, state: str, label: str) -> None:
@@ -158,11 +165,11 @@ class ExtensionRow(Adw.PreferencesRow):
         self._button.set_visible(state in ACTIONS)
         self._button.set_label(ACTIONS.get(state, ""))
         # Encerrar a sessão é um passo opcional; não deve chamar mais atenção do que o resto.
-        (self._button.remove_css_class if state == "relogin" else self._button.add_css_class)(
+        (self._button.remove_css_class if state in LOGIN_STATES else self._button.add_css_class)(
             "suggested-action")
 
     def _act(self, _button: Gtk.Button) -> None:
-        if self._state == "relogin":
+        if self._state in LOGIN_STATES:
             self._app.extension.log_out(self._logging_out)
             return
         if self._state in ENABLE_STATES:

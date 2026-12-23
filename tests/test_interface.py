@@ -322,7 +322,7 @@ class CentralTest(InterfaceTestCase):
 
     def test_banner_explains_why_notes_open_in_windows(self):
         window = self.central()
-        for state in ("missing", "disabled", "waiting", "user_disabled", "relogin", "error"):
+        for state in ("missing", "disabled", "waiting", "user_disabled", "relogin", "outdated", "error"):
             window._extension_state = state
             window._show_extension()
             self.assertTrue(window._extension_banner.get_revealed(), state)

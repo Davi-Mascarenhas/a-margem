@@ -99,6 +99,16 @@ class ExtensionManagerTest(ProfileTestCase):
         failed = FakeConnection({shell.SHELL_NAME: info(state=3.0, error="falhou")})
         self.assertEqual(self.status(failed), "error")
 
+    def test_copy_replaced_during_the_session_asks_for_a_new_login(self):
+        without_system_extension(self)
+        self.install_files()
+        path = str(self.root / "data/gnome-shell/extensions" / shell.UUID)
+        for loaded in ({"path": "/antiga"}, {"path": path, "version-name": "0.0.1"}):
+            failed = FakeConnection({shell.SHELL_NAME: info(state=3.0, error="falhou", **loaded)})
+            self.assertEqual(self.status(failed), "outdated", loaded)
+        failed = FakeConnection({shell.SHELL_NAME: info(state=3.0, error="falhou", path=path)})
+        self.assertEqual(self.status(failed), "error")
+
     def test_detects_and_undoes_the_global_switch(self):
         self.install_files()
         self.settings.set_boolean("disable-user-extensions", True)

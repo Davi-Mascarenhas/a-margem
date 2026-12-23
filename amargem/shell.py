@@ -4,6 +4,7 @@ import json
 import shutil
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from gi.repository import Gio, GLib
 
@@ -30,6 +31,8 @@ STATUS_LABELS = {
     "waiting": _("Instalada. Ative para fixar as notas sobre o papel de parede."),
     "relogin": _("Ativada para a próxima sessão. No Wayland, o GNOME só carrega uma extensão nova "
                  "após sair da sessão e entrar novamente."),
+    "outdated": _("O GNOME ainda usa a cópia anterior da extensão. Saia da sessão e entre novamente "
+                  "para concluir a atualização."),
     "error": _("A extensão encontrou um erro no GNOME Shell"),
     "missing": _("Não instalada"),
     "unsupported": _("O GNOME Shell não está disponível nesta sessão"),
@@ -69,6 +72,15 @@ def needs_update() -> bool:
     if installed is None or bundled is None or paths.data_home() not in installed.parents:
         return False
     return extension_version(installed) != extension_version(bundled)
+
+
+def outdated(info: dict[str, Any]) -> bool:
+    """O Shell guarda a extensão na memória: o que foi trocado no disco só vale na próxima sessão."""
+    installed = installed_extension()
+    if installed is None:
+        return False
+    return (info.get("path", str(installed)) != str(installed)
+            or info.get("version-name", "") != extension_version(installed))
 
 
 def _shell_settings() -> Gio.Settings | None:
@@ -258,7 +270,7 @@ class ExtensionManager:
             elif not info:
                 done("relogin" if enabled_on_login() else "waiting")
             elif info.get("error"):
-                done("error")
+                done("outdated" if outdated(info) else "error")
             elif info.get("state") in ACTIVE_STATES:
                 done("starting")
             else:
