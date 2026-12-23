@@ -104,9 +104,16 @@ flowboxchild { padding: 0; }
 
 /* Mural */
 banner > revealer > widget { background-color: var(--am-soft); color: var(--window-fg-color); border-bottom: 1px solid var(--am-border); }
-.central-bar, .central-bar:backdrop { min-height: 38px; padding: 0 4px; background: var(--headerbar-bg-color); border-bottom: 1px solid var(--am-border); box-shadow: none; }
-.central-bar > windowhandle > box { min-height: 38px; padding: 0 6px; }
-.central-bar .brand { font-weight: 600; font-size: 13.5px; }
+.central-bar, .central-bar:backdrop { min-height: 47px; padding: 0; background: var(--headerbar-bg-color); border-bottom: 1px solid var(--am-border); box-shadow: none; }
+.central-bar > windowhandle > box { min-height: 47px; padding: 0 14px; }
+.central-bar .brand { margin: 0 10px; font-weight: 600; font-size: 13px; letter-spacing: -0.2px; }
+.central-bar windowcontrols { border-spacing: 4px; }
+.central-bar windowcontrols > button { margin: 0; padding: 0; color: var(--am-muted); }
+.central-bar windowcontrols > button > image { min-width: 16px; min-height: 16px; padding: 6px; border-radius: 14px; background: none; box-shadow: none; }
+.central-bar windowcontrols > button.close, .central-bar windowcontrols > button:hover { color: var(--window-fg-color); }
+.central-bar windowcontrols > button.close > image, .central-bar windowcontrols > button:hover > image { background-color: var(--am-hover); }
+.central-bar windowcontrols > button.close:hover { color: var(--error-fg-color); }
+.central-bar windowcontrols > button.close:hover > image { background-color: var(--error-bg-color); }
 .mural-tools { padding: 9px 13px 9px 17px; min-height: 30px; }
 .mural-tools button { min-height: 30px; min-width: 30px; padding: 0; color: var(--am-muted); }
 .mural-tools button:hover { color: var(--window-fg-color); }
