@@ -117,6 +117,11 @@ export class NoteLayer {
         actor?.disappear();
     }
 
+    /** Entrega ao aplicativo tudo o que foi digitado e espera a resposta. */
+    async flush() {
+        await Promise.all([...this._actors.values()].map(actor => actor.finish()));
+    }
+
     setSettings(settings) {
         this.settings = settings;
         this.setHidden(settings.notes_hidden);

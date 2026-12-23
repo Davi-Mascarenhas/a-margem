@@ -27,6 +27,7 @@ class AMargemIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(this._visibility);
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this.menu.addAction('Abrir a central', actions.openCentral);
+        this.menu.addAction('Encerrar o aplicativo', actions.quit);
     }
 
     setNotesVisible(visible) {

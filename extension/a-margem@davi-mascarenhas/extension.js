@@ -31,6 +31,7 @@ export default class AMargemExtension extends Extension {
             fromClipboard: () => this._fromClipboard(),
             setVisible: visible => this._ask('SetNotesVisible', '(b)', [visible]),
             openCentral: () => this._ask('OpenCentral'),
+            quit: () => this._quit(),
         };
         const shortcuts = {
             'new-note': this._actions.newNote,
@@ -123,6 +124,12 @@ export default class AMargemExtension extends Extension {
             this._windows.setNotes(JSON.parse(values[0]));
             break;
         }
+    }
+
+    /** Nunca inicia o aplicativo; se ele fechar antes de responder, não há o que avisar. */
+    async _quit() {
+        await this._layer.flush();
+        this._client?.send('Quit');
     }
 
     // Ações do usuário: iniciam o aplicativo se ele estiver fechado

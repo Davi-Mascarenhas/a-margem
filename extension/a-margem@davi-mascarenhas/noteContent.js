@@ -228,6 +228,10 @@ class ChecklistContent {
         this._save([...this._items, {id: newId(), text, done: false}], true);
     }
 
+    commit() {
+        this._append();
+    }
+
     update(note) {
         if (this._owner.hasPending)
             return;
@@ -420,13 +424,17 @@ class LinksContent {
     _append() {
         const url = this._add.get_text().trim();
         if (!url)
-            return;
+            return Promise.resolve();
         const data = {...this._owner.note.data};
         data.links = [...data.links ?? [], {id: newId(), title: '', url}];
         // O aplicativo confere o endereço; se recusar, o texto continua no campo.
-        this._owner.client.call('UpdateNote', '(ss)', [this._owner.note.id, JSON.stringify({data})])
+        return this._owner.client.call('UpdateNote', '(ss)', [this._owner.note.id, JSON.stringify({data})])
             .then(() => this._add.set_text(''))
             .catch(() => this._add.clutter_text.set_selection(0, -1));
+    }
+
+    commit() {
+        return this._append();
     }
 
     update(note) {

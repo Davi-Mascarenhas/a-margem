@@ -52,13 +52,13 @@ export class Client {
         });
     }
 
-    /** Envia sem esperar resposta útil; falhas vão para o registro, sem conteúdo das notas. */
+    /** Falhas vão só para o registro, sem conteúdo das notas; a promessa nunca é rejeitada. */
     send(...args) {
-        this.call(...args).catch(error => this._report(error));
+        return this.call(...args).catch(error => this._report(error));
     }
 
     update(id, changes) {
-        this.send('UpdateNote', '(ss)', [id, JSON.stringify(changes)]);
+        return this.send('UpdateNote', '(ss)', [id, JSON.stringify(changes)]);
     }
 
     _report(error) {

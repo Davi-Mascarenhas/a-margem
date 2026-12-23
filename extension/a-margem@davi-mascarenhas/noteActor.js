@@ -322,9 +322,17 @@ class AMargemNoteActor extends St.Widget {
             GLib.source_remove(this._saveSource);
         this._saveSource = 0;
         if (Object.keys(this._pending).length === 0)
-            return;
-        this.client.update(this.note.id, this._pending);
+            return Promise.resolve();
+        const changes = this._pending;
         this._pending = {};
+        return this.client.update(this.note.id, changes);
+    }
+
+    /** Confirma também o que ainda está nos campos; usado antes de encerrar o aplicativo. */
+    async finish() {
+        this._finishTitle(true);
+        await this._content?.commit?.();
+        await this.flush();
     }
 
     openWindow() {
