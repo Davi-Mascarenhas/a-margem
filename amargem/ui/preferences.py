@@ -107,10 +107,42 @@ class PreferencesDialog(Adw.Dialog):
         self.central = central
         self.app, self.config, self.notebook = central.app, central.config, central.notebook
         self._build()
+        # `can_close` desligado leva todo fechamento a `close-attempt`, que o faz sem animação.
+        self.set_can_close(False)
+        self.connect("close-attempt", self._vanish)
         for page in (self._appearance(), self._notes(), self._desktop(), self._entrelinhas(),
                      self._shortcuts(), self._data(), self._about()):
             self._add(page)
         self.show_page("appearance")
+
+    def appear(self) -> None:
+        """Abre na hora, como no Entrelinhas; o Libadwaita só anima se o GTK permitir."""
+        self._hold_animations()
+        # A animação começaria quando a caixa aparece na tela, e não aqui.
+        self._frames = 0
+        self.add_tick_callback(self._opened)
+        self.present(self.central)
+
+    def _opened(self, _dialog: Gtk.Widget, _clock: Gdk.FrameClock) -> bool:
+        self._frames += 1
+        if self._frames < 3:
+            return GLib.SOURCE_CONTINUE
+        self._release_animations()
+        return GLib.SOURCE_REMOVE
+
+    def _vanish(self, _dialog: Adw.Dialog) -> None:
+        self._hold_animations()
+        self.force_close()
+        self._release_animations()
+
+    @staticmethod
+    def _hold_animations() -> None:
+        Gtk.Settings.get_default().set_property("gtk-enable-animations", False)
+
+    @staticmethod
+    def _release_animations() -> None:
+        # Desfaz a troca, em vez de fixar um valor: a preferência do sistema volta a valer.
+        Gtk.Settings.get_default().reset_property("gtk-enable-animations")
 
     def _build(self) -> None:
         self._stack = Gtk.Stack(

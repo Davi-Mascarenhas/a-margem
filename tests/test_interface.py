@@ -329,7 +329,7 @@ class CentralTest(InterfaceTestCase):
         window.open_preferences("data")
         self.assertIsNot(window._preferences, first)
         self.assertEqual(window._preferences._stack.get_visible_child_name(), "data")
-        window._preferences.force_close()
+        window._preferences.close()
 
     def test_colors_the_style_does_not_use_are_turned_off(self):
         from amargem.ui.pickers import ColorPicker
@@ -461,6 +461,15 @@ class CentralTest(InterfaceTestCase):
         self.app.sync.disable()
         self.assertFalse(row.switch.get_active())
         self.assertEqual(warned, [])
+
+    def test_preferences_give_animations_back(self):
+        settings = Gtk.Settings.get_default()
+        before = settings.get_property("gtk-enable-animations")
+        window = self.central()
+        window.open_preferences()
+        self.assertFalse(settings.get_property("gtk-enable-animations"))
+        window._preferences.close()
+        self.assertEqual(settings.get_property("gtk-enable-animations"), before)
 
     def test_sidebar_starts_closed_and_does_not_move_the_notes(self):
         window = self.central()
