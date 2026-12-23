@@ -60,6 +60,11 @@ def config_path() -> Path:
     return config_dir() / "config.json"
 
 
+def sync_path() -> Path:
+    """Arquivo em comum com o Entrelinhas. A pasta só é criada quando houver o que observar."""
+    return config_home() / "entrelinhas-amargem" / "sync.json"
+
+
 def autostart_path() -> Path:
     return config_home() / "autostart" / "io.github.bitdevy.amargem.desktop"
 
