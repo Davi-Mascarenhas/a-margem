@@ -45,7 +45,6 @@ export default class AMargemExtension extends Extension {
                 Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, shortcuts[name]);
         }
         this._settings.connectObject('changed::show-indicator', () => this._syncIndicator(), this);
-        this._syncIndicator();
     }
 
     disable() {
@@ -61,8 +60,9 @@ export default class AMargemExtension extends Extension {
         this._focusWhenReady = null;
     }
 
+    /** Acompanha o processo: sem o aplicativo em execução, não há indicador. */
     _syncIndicator() {
-        const wanted = this._settings.get_boolean('show-indicator');
+        const wanted = this._client.running && this._settings.get_boolean('show-indicator');
         if (wanted && !this._indicator) {
             this._indicator = new Indicator(this.path, this._actions);
             this._indicator.setNotesVisible(!this._layer.settings.notes_hidden);
@@ -85,14 +85,18 @@ export default class AMargemExtension extends Extension {
         if (!this._layer)
             return;
         this._applySettings(JSON.parse(settings));
+        this._syncIndicator();
         this._layer.reset(JSON.parse(notes));
         this._windows.setNotes(JSON.parse(windows));
         this._focusPending();
     }
 
     _unload() {
-        this._layer?.clear();
-        this._windows?.setNotes({});
+        if (!this._layer)
+            return;
+        this._syncIndicator();
+        this._layer.clear();
+        this._windows.setNotes({});
     }
 
     _applySettings(settings) {
