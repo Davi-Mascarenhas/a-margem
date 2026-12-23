@@ -10,6 +10,7 @@ from amargem import highlight, shell
 from amargem.models import KINDS, new_item
 from amargem.service import ERROR, INTERFACE, OBJECT_PATH, Service, payload
 
+from base import without_system_extension
 from test_notebook import NotebookTestCase
 
 
@@ -192,6 +193,7 @@ class PayloadTest(NotebookTestCase):
 
 class ExtensionFallbackTest(NotebookTestCase):
     def test_absent_extension_and_shell(self):
+        without_system_extension(self)
         self.assertIsNone(shell.installed_extension())
         self.assertIsNone(shell.shortcut_settings())
         states = []

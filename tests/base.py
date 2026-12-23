@@ -31,6 +31,15 @@ class ProfileTestCase(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
 
+def without_system_extension(test: unittest.TestCase) -> None:
+    """Uma instalação real em /usr/share não pode influenciar os testes."""
+    from amargem import paths
+
+    patcher = mock.patch.object(paths, "data_dirs", lambda: [paths.data_home()])
+    patcher.start()
+    test.addCleanup(patcher.stop)
+
+
 def _png(width: int, height: int) -> bytes:
     def chunk(name: bytes, content: bytes) -> bytes:
         return struct.pack(">I", len(content)) + name + content + struct.pack(

@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from base import ProfileTestCase
+from base import ProfileTestCase, without_system_extension
 
 from gi.repository import Gio, GLib
 
@@ -86,6 +86,7 @@ class ExtensionManagerTest(ProfileTestCase):
         self.assertEqual((name, flags), (HELPER, Gio.DBusCallFlags.NONE))
 
     def test_states_without_an_active_extension(self):
+        without_system_extension(self)
         self.assertEqual(self.status(None), "unsupported")
         self.assertEqual(self.status(FakeConnection({})), "unsupported")
         self.assertEqual(self.status(FakeConnection({}), registered=True), "active")
