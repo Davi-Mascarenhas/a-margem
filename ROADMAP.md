@@ -1,6 +1,6 @@
 # Situação do projeto
 
-Atualizado em 23 de dezembro de 2026, na versão 0.2.0.
+Atualizado em 23 de dezembro de 2026, na versão 0.2.1.
 
 ## Implementado
 
@@ -24,6 +24,8 @@ Atualizado em 23 de dezembro de 2026, na versão 0.2.0.
 
 ## Problemas conhecidos
 
+- O GNOME guarda a extensão na memória. Trocar a cópia do perfil pela do pacote, ou o contrário, durante a sessão deixa a extensão com erro até o próximo login. O aplicativo avisa e oferece encerrar a sessão.
+- Não há atualização pelo aplicativo: uma versão nova é instalada pelo pacote. O botão **Atualizar** das configurações só renova a cópia da extensão no perfil do usuário.
 - Notas criadas nos primeiros instantes da sessão, antes de a dock ocupar seu espaço, podem ficar próximas demais. **Trazer notas para a tela** reorganiza.
 - Se a gravação de uma nota da área de trabalho falhar, o texto fica guardado no aplicativo e é tentado de novo, mas o aviso só aparece quando a nota está aberta em janela.
 - O arquivo vinculado que muda fora enquanto a nota está sendo editada desfaz o vínculo, para não sobrescrever o que está no disco.

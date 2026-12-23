@@ -2,6 +2,12 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## 0.2.1 - 2026-12-23
+
+- Botões da barra lateral e de nova nota em uma faixa própria, abaixo da barra de título, com o nome da seção e a quantidade de notas.
+- Configurações com a mesma organização do Entrelinhas: um cabeçalho, categorias ao lado e linhas sem cartões.
+- Quando o GNOME ainda usa a cópia anterior da extensão, o aplicativo explica o motivo e oferece encerrar a sessão, em vez de mostrar só um erro.
+
 ## 0.2.0 - 2026-12-23
 
 - Central refeita como um mural de notas. Pesquisa, filtros, etiquetas e configurações ficam em uma barra lateral que desliza por cima, com F9.

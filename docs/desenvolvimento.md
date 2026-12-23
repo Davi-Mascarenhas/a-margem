@@ -75,6 +75,7 @@ Os testes de interface precisam de um monitor, mas não abrem janelas. A extens�
 
 - A mesma identidade do Entrelinhas: seis atmosferas, com as cores de lá em `atmosphere.py`. Nada de cor fixa na interface; use as variáveis de `ui/looks.py`.
 - A tela inicial é o mural. Pesquisa, filtros, etiquetas e configurações ficam na barra lateral, fechada por padrão, que desliza por cima sem mover as notas.
+- A barra de título leva só o nome e os controles da janela. Os botões do mural ficam na faixa abaixo dela, e as configurações seguem a organização das do Entrelinhas.
 - Notas novas usam o estilo Atmosfera. Uma nota existente só muda de aparência a pedido do usuário.
 - Títulos e frases de abertura com serifa; o resto com a fonte do sistema.
 - Botão de envio: só a seta em repouso; nome e cor de destaque no ponteiro e no foco de teclado. Sucesso só depois de confirmado.
@@ -109,6 +110,7 @@ Versionamento semântico. O número fica em `amargem/__init__.py` e se repete em
 
 - Um aplicativo comum não escolhe a própria posição, não fica acima dos outros nem registra atalhos globais no Wayland. Isso é papel da extensão.
 - Uma extensão nova só é reconhecida em uma nova sessão. Código alterado também exige sair e entrar.
+- Trocar a cópia da extensão (perfil ou pacote) durante a sessão a deixa em `ERROR`, estado do qual o Shell não sai sem um novo login. `shell.outdated()` reconhece o caso.
 - A camada das notas fica em `global.window_group`, logo acima do papel de parede e da janela de ícones do Ubuntu (DING). No grupo do papel de parede, o DING receberia os cliques.
 - Posições são relativas ao monitor e guardam o conector. Se o monitor sumir, a nota aparece em outro sem perder a posição original.
 - O desfoque do Shell é retangular; por isso, o estilo Vidro tem cantos quase retos. Janelas GTK são translúcidas, sem desfoque.
