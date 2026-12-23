@@ -36,12 +36,12 @@ export class Client {
     }
 
     /** `start` permite que o D-Bus inicie o aplicativo, só em pedidos do usuário. */
-    call(method, signature = null, values = [], {start = false} = {}) {
+    call(method, signature = null, values = [], {start = false, timeout = TIMEOUT} = {}) {
         return new Promise((resolve, reject) => {
             Gio.DBus.session.call(NAME, PATH, NAME, method,
                 signature ? new GLib.Variant(signature, values) : null, null,
                 start ? Gio.DBusCallFlags.NONE : Gio.DBusCallFlags.NO_AUTO_START,
-                start ? 20000 : TIMEOUT, this._cancellable,
+                start ? 20000 : timeout, this._cancellable,
                 (connection, result) => {
                     try {
                         resolve(connection.call_finish(result).recursiveUnpack()[0]);

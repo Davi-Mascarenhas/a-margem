@@ -2,13 +2,14 @@
 #panel .a-margem-panel-button .panel-status-indicators-box > .a-margem-panel-icon { padding: 0; margin: 0; }
 
 .a-margem-note { border-radius: 12px; }
-.a-margem-note.paper, .a-margem-note.terminal { box-shadow: 0 3px 12px 0 rgba(0, 0, 0, 0.22); }
+.a-margem-note.atmosphere, .a-margem-note.paper, .a-margem-note.terminal { box-shadow: 0 3px 12px 0 rgba(0, 0, 0, 0.22); }
 .a-margem-note.terminal { border-radius: 8px; }
 /* O desfoque do Shell é retangular; cantos quase retos evitam sobras fora da borda. */
 .a-margem-note.glass { border-radius: 3px; }
 
 .a-margem-header { height: 26px; padding: 7px 8px 0 14px; spacing: 2px; }
 .a-margem-title { font-weight: 700; }
+.a-margem-note.atmosphere .a-margem-title { font-family: Literata, Noto Serif, Liberation Serif, serif; font-weight: 500; }
 .a-margem-body { padding: 4px 14px 14px 14px; spacing: 6px; }
 .a-margem-rows { spacing: 2px; }
 .a-margem-row { spacing: 8px; }
@@ -24,6 +25,9 @@
 .a-margem-button:hover, .a-margem-button:focus { background-color: rgba(128, 128, 128, 0.22); }
 .a-margem-button:active { background-color: rgba(128, 128, 128, 0.34); }
 .a-margem-icon { icon-size: 14px; }
+
+.a-margem-send { transition-duration: 130ms; }
+.a-margem-send-label { font-family: Ubuntu Sans, Adwaita Sans, sans-serif; font-size: 12px; font-weight: 500; padding-left: 5px; }
 
 .a-margem-check { width: 15px; height: 15px; border-radius: 4px; border-width: 1px; padding: 0; margin-top: 2px; }
 .a-margem-check-icon { icon-size: 11px; }

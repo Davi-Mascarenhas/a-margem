@@ -7,6 +7,7 @@ import St from 'gi://St';
 
 import {createContent} from './noteContent.js';
 import {NoteMenu} from './noteMenu.js';
+import {SendButton} from './sendButton.js';
 import {iconButton, setCursor, textEntry, verticalBox} from './widgets.js';
 
 const EDGE = 8;
@@ -19,6 +20,7 @@ const FONTS = {
     serif: 'Literata, Noto Serif, Liberation Serif, serif',
     mono: 'Ubuntu Sans Mono, Adwaita Mono, monospace',
 };
+const STYLES = ['atmosphere', 'paper', 'glass', 'free', 'terminal'];
 const CURSORS = {
     right: 'EW_RESIZE', left: 'EW_RESIZE', bottom: 'NS_RESIZE',
     'right,bottom': 'NWSE_RESIZE', 'left,bottom': 'NESW_RESIZE',
@@ -79,6 +81,8 @@ class AMargemNoteActor extends St.Widget {
         this._header.add_child(this._title);
         this._header.add_child(this._titleEntry);
 
+        this._send = new SendButton(this);
+        this._header.add_child(this._send);
         this._controls = new St.BoxLayout({opacity: 0, visible: false});
         this._collapse = iconButton('pan-up-symbolic', 'Recolher', () =>
             this.client.update(this.note.id, {is_collapsed: !this.note.is_collapsed}));
@@ -103,7 +107,7 @@ class AMargemNoteActor extends St.Widget {
             `font-size: ${size}px`,
             `text-align: ${align}`,
         ];
-        if (style === 'glass')
+        if (style === 'glass' || style === 'atmosphere')
             parts.push(`border: 1px solid ${look.border_css}`);
         if (style === 'free')
             parts.push(`text-shadow: 0 1px 3px ${look.shadow_css}`);
@@ -113,7 +117,7 @@ class AMargemNoteActor extends St.Widget {
     update(note) {
         const previous = this.note;
         this.note = note;
-        for (const style of ['paper', 'glass', 'free', 'terminal'])
+        for (const style of STYLES)
             this[style === note.style ? 'add_style_class_name' : 'remove_style_class_name'](style);
         const style = this._style();
         if (this.get_style() !== style)
@@ -121,7 +125,8 @@ class AMargemNoteActor extends St.Widget {
         this._syncBlur();
 
         this._title.text = note.title;
-        this._titleEntry.set_style(`color: ${note.look.ink}; font-weight: 700;`);
+        this._titleEntry.set_style(`color: ${note.look.ink}; font-weight: ${
+            note.style === 'atmosphere' ? `500; font-family: ${FONTS.serif}` : 700};`);
         this.accessible_name = note.label;
         this._collapse.child.icon_name = note.is_collapsed ? 'pan-down-symbolic' : 'pan-up-symbolic';
         this._collapse.accessible_name = note.is_collapsed ? 'Expandir' : 'Recolher';
@@ -206,11 +211,19 @@ class AMargemNoteActor extends St.Widget {
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onComplete: () => (this._controls.visible = active),
         });
+        this.syncSend();
         this._title.opacity = this.note.title ? 255 : 0;
         this._content?.setActive?.(active);
         const waiting = this.note.reminder_fired && !this.note.reminder_snooze;
         if (this._reminderActions)
             this._reminderActions.visible = active || waiting;
+    }
+
+    /** A seta fica à vista em repouso; no estilo Livre, só durante a interação. */
+    syncSend() {
+        this._send.visible = Boolean(this.layer.settings.can_send) &&
+            (this.note.style !== 'free' || this.active || this._send.busy);
+        this._send.sync();
     }
 
     _syncFocus() {
