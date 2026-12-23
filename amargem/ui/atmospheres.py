@@ -14,12 +14,12 @@ def _preview_classes() -> None:
     if _previews is None:
         rules = []
         for look in ATMOSPHERES.values():
-            line = f"linear-gradient(90deg, {', '.join(SPECTRUM)})" if look.name == "pride" \
+            caret = f"linear-gradient({', '.join(SPECTRUM)})" if look.name == "pride" \
                 else f"linear-gradient({look.accent}, {look.accent})"
             rules.append(
                 f".atmosphere-{look.name} {{ background: {look.bg}; border-color: {look.border}; }}"
-                f" .atmosphere-{look.name} .first {{ background: {look.text}; }}"
-                f" .atmosphere-{look.name} .second {{ background-image: {line}; }}")
+                f" .atmosphere-{look.name} .line {{ background: {look.text}; }}"
+                f" .atmosphere-{look.name} .caret {{ background-image: {caret}; }}")
         _previews = Gtk.CssProvider()
         _previews.load_from_string("\n".join(rules))
         Gtk.StyleContext.add_provider_for_display(
@@ -56,11 +56,18 @@ class AtmospherePicker(Gtk.FlowBox):
     def _preview(name: str, label: str) -> Gtk.Box:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                        css_classes=["atmosphere-preview", f"atmosphere-{name}"])
-        for line in ("first", "second"):
-            page.append(Gtk.Box(css_classes=["line", line], halign=Gtk.Align.START))
+        for _line in range(2):
+            page.append(Gtk.Box(css_classes=["line"]))
+        last = Gtk.Box(spacing=8)
+        last.append(Gtk.Box(css_classes=["line", "third"], valign=Gtk.Align.START))
+        last.append(Gtk.Box(css_classes=["caret"]))
+        page.append(last)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         box.append(page)
-        box.append(Gtk.Label(label=label, ellipsize=3))
+        caption = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER, margin_top=2)
+        caption.append(Gtk.Image(icon_name=f"a-margem-{name}-symbolic"))
+        caption.append(Gtk.Label(label=label, ellipsize=3))
+        box.append(caption)
         return box
 
     def _show(self, theme: str) -> None:

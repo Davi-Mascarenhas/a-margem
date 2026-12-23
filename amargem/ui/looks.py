@@ -46,6 +46,7 @@ def atmosphere_css(look: Atmosphere) -> str:
         "am-glow": rgba(look.accent, look.glow),
         "am-shadow": rgba("#000000", 0.3 if look.dark else 0.1),
         "am-mural": look.mural,
+        "am-rule": look.border if look.name == "pride" else "transparent",
         "am-spectrum": ", ".join(SPECTRUM) if look.name == "pride" else "transparent, transparent",
     }
     return ":root { " + " ".join(f"--{key}: {value};" for key, value in variables.items()) + " }"

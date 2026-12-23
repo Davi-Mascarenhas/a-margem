@@ -107,12 +107,12 @@ def poetic_heading(title: str, text: str = "") -> Gtk.Widget:
 
 
 class PreferencesWindow(AuxiliaryWindow):
-    """Categorias ao lado, como nas Configurações do GNOME; em janelas estreitas, uma de cada vez."""
+    """Categorias ao lado, como no Entrelinhas; em janelas estreitas, uma de cada vez."""
 
     def __init__(self, central: "MainWindow"):
         # Sem bloqueio: as notas em janelas continuam editáveis com as configurações abertas.
-        super().__init__(central, modal=False, title=_("Configurações"), default_width=860,
-                         default_height=640, width_request=400, height_request=360)
+        super().__init__(central, modal=False, title=_("Configurações"), default_width=800,
+                         default_height=590, width_request=400, height_request=360)
         self.central = central
         self.app, self.config, self.notebook = central.app, central.config, central.notebook
         self._build()
@@ -126,28 +126,36 @@ class PreferencesWindow(AuxiliaryWindow):
             transition_type=Gtk.StackTransitionType.CROSSFADE,
             transition_duration=120 if self.config["animations"] else 0,
         )
-        self._categories = Gtk.ListBox(margin_top=8)
+        self._categories = Gtk.ListBox(margin_top=14, margin_bottom=14)
         self._categories.connect("row-selected", self._category_selected)
         self._categories.connect("row-activated", lambda *_args: self._split.set_show_content(True))
-        sidebar = Adw.ToolbarView(content=Gtk.ScrolledWindow(
-            child=self._categories, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        sidebar.add_css_class("drawer")
-        sidebar.add_top_bar(Adw.HeaderBar())
+        sidebar = Gtk.ScrolledWindow(child=self._categories, css_classes=["drawer"],
+                                     hscrollbar_policy=Gtk.PolicyType.NEVER)
         self._toasts = Adw.ToastOverlay(child=self._stack)
-        content = Adw.ToolbarView(content=self._toasts)
-        # O título da página já está no conteúdo; na barra, só quando a lista não está à vista.
-        header = Adw.HeaderBar(show_title=False)
-        content.add_top_bar(header)
-        self._content = Adw.NavigationPage(title=self.get_title(), child=content)
+        self._content = Adw.NavigationPage(title=self.get_title(), child=self._toasts)
         self._split = Adw.NavigationSplitView(
             sidebar=Adw.NavigationPage(title=self.get_title(), child=sidebar),
             content=self._content, show_content=True,
-            min_sidebar_width=210, max_sidebar_width=250, sidebar_width_fraction=0.28,
+            min_sidebar_width=184, max_sidebar_width=184,
         )
-        self.set_content(self._split)
+        back = Gtk.Button(icon_name="go-previous-symbolic", css_classes=["flat"], visible=False,
+                          tooltip_text=_("Categorias"))
+        back.connect("clicked", lambda _button: self._split.set_show_content(False))
+        # Um cabeçalho só, por cima das duas colunas.
+        header = Adw.HeaderBar(show_title=False, css_classes=["settings-bar"])
+        header.pack_start(back)
+        header.pack_start(Gtk.Label(label=self.get_title(), css_classes=["brand"], margin_start=8))
+        view = Adw.ToolbarView(content=self._split, css_classes=["settings-view"])
+        view.add_top_bar(header)
+        self.set_content(view)
+
+        def show_back(*_args: object) -> None:
+            back.set_visible(self._split.get_collapsed() and self._split.get_show_content())
+
+        self._split.connect("notify::collapsed", show_back)
+        self._split.connect("notify::show-content", show_back)
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 640sp"))
         narrow.add_setter(self._split, "collapsed", True)
-        narrow.add_setter(header, "show-title", True)
         self.add_breakpoint(narrow)
 
     def _add(self, page: Adw.PreferencesPage) -> None:
@@ -434,7 +442,7 @@ class PreferencesWindow(AuxiliaryWindow):
                          valign=Gtk.Align.CENTER)
         labels.append(Gtk.Label(label=row.get_title(), xalign=0, wrap=True))
         labels.append(hint)
-        box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=12, margin_end=8)
+        box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8)
         box.append(labels)
         box.append(colors)
         row.set_child(box)
