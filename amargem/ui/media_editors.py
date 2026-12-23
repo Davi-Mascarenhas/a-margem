@@ -49,7 +49,7 @@ class ImageEditor(Gtk.Box):
         empty = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER,
                         vexpand=True)
         empty.append(Gtk.Image(icon_name="image-x-generic-symbolic", pixel_size=32,
-                               css_classes=["secondary"]))
+                               css_classes=["secondary"], halign=Gtk.Align.CENTER))
         empty.append(Gtk.Label(
             label=_("Arraste ou cole uma imagem"), css_classes=["secondary"], wrap=True,
             justify=Gtk.Justification.CENTER,

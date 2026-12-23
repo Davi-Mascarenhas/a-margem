@@ -629,7 +629,7 @@ class PreferencesWindow(AuxiliaryWindow):
 
     def _about(self) -> Adw.PreferencesPage:
         logo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=6)
-        logo.append(Gtk.Image(icon_name=APP_ID, pixel_size=96))
+        logo.append(Gtk.Image(icon_name=APP_ID, pixel_size=96, halign=Gtk.Align.CENTER))
         logo.append(Gtk.Label(label=APP_NAME, css_classes=["serif-title", "title-1"]))
         logo.append(Gtk.Label(label=_("Pequenas anotações para grandes ideias."),
                               css_classes=["dim-label"]))

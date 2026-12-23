@@ -122,7 +122,7 @@ class OnboardingWindow(AuxiliaryWindow):
             _("Pequenas anotações para grandes ideias.\n\nEscreva uma nota, deixe-a sobre a área "
               "de trabalho e volte a ela quando precisar. Tudo é salvo sozinho, só neste "
               "computador."),
-            icon=Gtk.Image(icon_name=APP_ID, pixel_size=128),
+            icon=Gtk.Image(icon_name=APP_ID, pixel_size=128, halign=Gtk.Align.CENTER),
         )
 
     @staticmethod
