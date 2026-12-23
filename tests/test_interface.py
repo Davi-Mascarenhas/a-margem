@@ -2,22 +2,26 @@
 
 import unittest
 from datetime import datetime, timedelta
+from pathlib import Path
 from unittest import mock
 
 from base import PNG, ProfileTestCase
+from test_notebook import run_loop
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from amargem import images
 from amargem.config import Config
+from amargem.entrelinhas import Installation
 from amargem.models import KINDS, STYLES
 from amargem.notebook import Notebook
 from amargem.shell import ExtensionManager
 from amargem.storage import Storage
+from amargem.sync import Sync
 
 HAS_DISPLAY = Gtk.init_check()
 
@@ -34,6 +38,8 @@ class FakeApplication(Adw.Application):
         self.new_note = lambda kind=None: notebook.create(kind)
         self.open_preferences = lambda page="": None
         self.can_send = True
+        self.companion = None
+        self.sync = Sync(self.config)
         self.sent = []
         self.send_to_entrelinhas = lambda note_id, done: self.sent.append((note_id, done))
         self.watch_shell = lambda listener: lambda: None
@@ -256,22 +262,42 @@ class CentralTest(InterfaceTestCase):
                         widget.unbind()
 
     def test_preferences_write_the_configuration(self):
+        from amargem.ui.atmospheres import AtmospherePicker
         from amargem.ui.preferences import PreferencesWindow
 
         dialog = PreferencesWindow(self.central())
-        rows = {row.get_title(): row for row in descendants(dialog._appearance(), Adw.PreferencesRow)}
+        rows = {row.get_title(): row for row in descendants(dialog._stack, Adw.PreferencesRow)}
         rows["Animações"].set_active(False)
-        rows["Tema"].set_selected(2)
+        self.assertTrue(rows["Acompanhar o sistema"].get_active())
+        picker, = descendants(dialog._stack, AtmospherePicker)
+        picker.buttons["sepia"].set_active(True)
         self.assertFalse(self.notebook.config["animations"])
-        self.assertEqual(self.notebook.config["theme"], "dark")
+        self.assertEqual(self.notebook.config["theme"], "sepia")
+        self.assertFalse(rows["Acompanhar o sistema"].get_active())
+        # Uma troca vinda de fora aparece com a janela aberta.
+        self.notebook.config.update({"theme": "tide", "default_font_size": 18})
+        self.assertTrue(picker.buttons["tide"].get_active())
+        sizes = {row.get_title(): row for row in descendants(dialog._stack, Adw.SpinRow)}
+        self.assertEqual(sizes["Tamanho"].get_value(), 18)
         dialog.destroy()
+
+    def test_colors_the_style_does_not_use_are_turned_off(self):
+        from amargem.ui.pickers import ColorPicker
+
+        colors = ColorPicker(lambda _color: None)
+        for style, light, dark in (("paper", True, True), ("glass", True, True),
+                                   ("free", False, False), ("terminal", False, True),
+                                   ("atmosphere", False, False)):
+            colors.set_style(style)
+            self.assertEqual((colors._buttons["#FFF0B8"].get_sensitive(),
+                              colors._buttons["#27292D"].get_sensitive()), (light, dark), style)
 
     def test_preferences_sidebar_leads_to_every_category(self):
         from amargem.ui.preferences import PreferencesWindow
 
         dialog = PreferencesWindow(self.central())
         self.addCleanup(dialog.destroy)
-        for name in ("general", "appearance", "desktop", "integrations", "data", "about"):
+        for name in ("appearance", "notes", "desktop", "entrelinhas", "shortcuts", "data", "about"):
             dialog.show_page(name)
             page = dialog._stack.get_visible_child()
             self.assertEqual((page.get_name(), page.get_title()),
@@ -300,29 +326,145 @@ class CentralTest(InterfaceTestCase):
         window._show_extension()
         self.assertFalse(window._extension_banner.get_revealed())
 
-    def test_onboarding_turns_off_colors_the_style_does_not_use(self):
-        from amargem.ui.onboarding import OnboardingWindow
+    def onboarding(self, theirs=None, **options):
+        from amargem.ui import onboarding
 
-        dialog = OnboardingWindow(self.central())
+        found = None if theirs is None else Installation(Path("/bin/true"), "local")
+        with mock.patch.object(onboarding.entrelinhas, "detect", return_value=found), \
+                mock.patch.object(onboarding.entrelinhas, "visual_preferences",
+                                  return_value=theirs or {}):
+            dialog = onboarding.OnboardingWindow(self.central(), **options)
+        # Uma janela que nunca foi apresentada ignora close().
+        dialog.close = lambda: dialog.emit("close-request")
         self.addCleanup(dialog.destroy)
-        for style, light, dark in (("paper", True, True), ("glass", True, True),
-                                   ("free", False, False), ("terminal", False, True)):
-            dialog._choose(default_style=style)
-            colors = dialog._colors._buttons
-            self.assertEqual((colors["#FFF0B8"].get_sensitive(),
-                              colors["#27292D"].get_sensitive()), (light, dark), style)
-            self.assertEqual(self.notebook.config["default_style"], style)
+        self.addCleanup(self.app.sync.close)
+        return dialog
+
+    def finish(self, dialog):
         for _ in dialog._pages:
             dialog._go(1)
 
     def test_onboarding_is_remembered(self):
-        from amargem.ui.onboarding import OnboardingWindow
-
-        self.notebook.config["onboarding_done"] = False
-        dialog = OnboardingWindow(self.central())
-        self.assertEqual(len(dialog._pages), 5)
+        config = self.notebook.config
+        config["onboarding_done"] = False
+        dialog = self.onboarding()
+        self.assertEqual(len(dialog._pages), 4)
+        dialog._choose_style("free")
         dialog.emit("close-request")
-        self.assertTrue(self.notebook.config["onboarding_done"])
+        self.assertEqual((config["onboarding_done"], config["default_style"]), (True, "free"))
+        # Sem o Entrelinhas não houve convite: ele ainda pode aparecer um dia.
+        self.assertFalse(config["sync_offered"])
+
+    def test_onboarding_choices_do_what_they_say(self):
+        theirs = {"theme": "carmine", "fontFamily": "serif", "fontSize": 20, "cursor": "block"}
+        config = self.notebook.config
+        for choice, theme, enabled in (("none", "system", False), ("import", "carmine", False),
+                                       ("sync", "carmine", True)):
+            with self.subTest(choice=choice):
+                config.update({"theme": "system", "sync_offered": False})
+                dialog = self.onboarding(theirs)
+                self.assertTrue(dialog._options["sync"].get_active())
+                dialog._options[choice].set_active(True)
+                self.finish(dialog)
+                self.assertEqual((config["theme"], self.app.sync.enabled), (theme, enabled))
+                self.assertTrue(config["sync_offered"])
+        self.assertEqual((config["default_font"], config["default_font_size"], config["cursor"]),
+                         ("serif", 15, "block"))
+
+    def test_closing_the_invitation_changes_nothing(self):
+        dialog = self.onboarding({"theme": "carmine"}, invite=True)
+        self.assertEqual(len(dialog._pages), 1)
+        dialog.close()
+        self.assertEqual(self.notebook.config["theme"], "system")
+        self.assertFalse(self.app.sync.enabled)
+        self.assertTrue(self.notebook.config["sync_offered"])
+
+    def test_who_updates_is_invited_once(self):
+        window = self.central()
+        for companion, offered, expected in ((None, False, 0), (object(), False, 1),
+                                             (object(), True, 0)):
+            self.app.companion = companion
+            self.notebook.config["sync_offered"] = offered
+            with mock.patch.object(type(window), "_show_onboarding", return_value=False) as show:
+                self.central()
+                run_loop(0.05)
+            self.assertEqual(show.call_count, expected)
+            if expected:
+                show.assert_called_with(True)
+
+    def test_sync_switch_asks_whose_look_prevails(self):
+        from amargem.ui import integration
+
+        window, shown, warned = self.central(), [], []
+        self.addCleanup(self.app.sync.close)
+        with mock.patch.object(integration.entrelinhas, "visual_preferences",
+                               return_value={"theme": "tide"}), \
+                mock.patch.object(Adw.AlertDialog, "present", lambda *args: shown.append(args[0])):
+            row = integration.SyncRow(self.app, warned.append)
+            row.switch.set_active(True)
+            shown[-1].emit("response", "cancel")
+            self.assertFalse(row.switch.get_active() or self.app.sync.enabled)
+            row.switch.set_active(True)
+            shown[-1].emit("response", "theirs")
+        self.assertTrue(self.app.sync.enabled)
+        self.assertEqual(self.notebook.config["theme"], "tide")
+        self.assertIn("ainda não acompanha", row.get_subtitle())
+        self.app.sync.disable()
+        self.assertFalse(row.switch.get_active())
+        self.assertEqual(warned, [])
+
+    def test_sidebar_starts_closed_and_does_not_move_the_notes(self):
+        window = self.central()
+        self.assertFalse(window._split.get_show_sidebar())
+        self.assertTrue(window._split.get_collapsed())
+        window.activate_action("win.sidebar")
+        self.assertTrue(window._split.get_show_sidebar())
+        self.assertTrue(window._panel.get_active())
+        window._on_key(None, Gdk.KEY_Escape, 0, Gdk.ModifierType(0))
+        self.assertFalse(window._split.get_show_sidebar())
+        window.activate_action("win.search")
+        self.assertTrue(window._split.get_show_sidebar())
+
+    def test_sending_shows_success_only_when_confirmed(self):
+        from amargem.ui.cards import NoteCard
+
+        note = self.notebook.create("text", body="ideia")
+        window = self.central()
+        card = NoteCard(window)
+        card.bind(window._items[note.id])
+        button, warned = card.send, []
+        window.sender._warn = warned.append
+        self.assertFalse(button.expanded)
+        button.set_state_flags(Gtk.StateFlags.FOCUS_VISIBLE, False)
+        self.assertTrue(button.expanded)
+        button.unset_state_flags(Gtk.StateFlags.FOCUS_VISIBLE)
+        self.assertFalse(button.expanded)
+        for outcome, state in (("failed", "idle"), ("unconfirmed", "idle"), ("opened", "opened")):
+            button.emit("clicked")
+            button.emit("clicked")
+            self.assertEqual(window.send_state(note.id), "sending")
+            (note_id, done), = self.app.sent
+            self.app.sent.clear()
+            done(outcome)
+            self.assertEqual((note_id, window.send_state(note.id)), (note.id, state))
+        self.assertEqual(len(warned), 2)
+        self.assertEqual(button._label.get_label(), "Aberta no Entrelinhas")
+        saved = self.notebook.get(note.id)
+        self.assertFalse(saved.is_archived or saved.is_deleted)
+        self.app.can_send = False
+        window.redraw()
+        self.assertFalse(button.get_visible())
+        card.unbind()
+
+    def test_choosing_a_color_leaves_the_atmosphere(self):
+        note = self.notebook.create("text", style="atmosphere")
+        self.notebook.create("text", style="glass")
+        window = self.central()
+        window._select_all()
+        window._color_selected("#DCEBD5")
+        self.assertEqual({(n.style, n.color) for n in self.notebook.query()},
+                         {("paper", "#DCEBD5"), ("glass", "#DCEBD5")})
+        self.assertEqual(self.notebook.get(note.id).style, "paper")
 
 
 if __name__ == "__main__":

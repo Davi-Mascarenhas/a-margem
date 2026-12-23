@@ -103,8 +103,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.connect("close-request", self._on_close)
         self.refresh()
         self._check_extension()
-        if not self.config["onboarding_done"]:
-            GLib.idle_add(self._show_onboarding)
+        welcome = not self.config["onboarding_done"]
+        invite = bool(app.companion) and not (self.config["sync_offered"] or app.sync.enabled)
+        if welcome or invite:
+            GLib.idle_add(self._show_onboarding, not welcome)
 
     # Montagem
 
@@ -888,11 +890,11 @@ class MainWindow(Adw.ApplicationWindow):
     def _preferences_closed(self, _window: Gtk.Window) -> None:
         self._preferences = None
 
-    def _show_onboarding(self) -> bool:
+    def _show_onboarding(self, invite: bool) -> bool:
         from .onboarding import OnboardingWindow
 
         if not self._closed:
-            OnboardingWindow(self).present()
+            OnboardingWindow(self, invite=invite).present()
         return GLib.SOURCE_REMOVE
 
     # Extensão

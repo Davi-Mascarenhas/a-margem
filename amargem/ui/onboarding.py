@@ -1,23 +1,25 @@
-"""Apresentação da primeira execução: curta, opcional e mostrada uma única vez."""
+"""Boas-vindas da primeira execução e convite para sincronizar com o Entrelinhas."""
 
 from typing import TYPE_CHECKING
 
-from gi.repository import Adw, GObject, Gtk
+from gi.repository import Adw, GLib, GObject, Gtk
 
 from .. import APP_ID, APP_NAME, autostart, entrelinhas
+from ..atmosphere import ATMOSPHERES, SYSTEM
 from ..i18n import _
 from ..models import STYLE_LABELS, STYLES, Note
-from ..palette import COLORS
-from .appearance import COLOR_HINTS, Choice
-from .integration import ExtensionRow
+from ..sync import to_local
+from .appearance import FONT_LABELS, Choice
+from .atmospheres import FOLLOW_SYSTEM, FOLLOW_SYSTEM_HINT, AtmospherePicker, follow_system
+from .integration import ExtensionRow, set_sync
 from .looks import apply_look
 from .modal import AuxiliaryWindow
-from .pickers import ColorPicker
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
 
-PAGE_WIDTH = 460
+PAGE_WIDTH = 540
+CURSOR_LABELS = {"block": _("Cursor em bloco"), "thin": _("Cursor fino")}
 
 
 class NoteSample(Gtk.Box):
@@ -41,14 +43,24 @@ class NoteSample(Gtk.Box):
 
 
 class OnboardingWindow(AuxiliaryWindow):
-    def __init__(self, central: "MainWindow"):
-        super().__init__(central, title=APP_NAME, default_width=580, default_height=660,
-                         width_request=420, height_request=360)
-        self.central = central
-        self.config = central.config
+    """Quatro etapas; para quem já usava o À Margem, só a do Entrelinhas (`invite`)."""
+
+    def __init__(self, central: "MainWindow", *, invite: bool = False):
+        super().__init__(
+            central, title=APP_NAME if invite else _("Boas-vindas ao À Margem"),
+            default_width=640, default_height=560 if invite else 700, width_request=400,
+            height_request=360)
+        self.app, self.config = central.app, central.config
+        self._invite = invite
         self._found = entrelinhas.detect()
-        self._pages = [self._intro(), self._look(), self._desktop(), self._startup(),
-                       self._companion()]
+        # Lido uma vez: o que aparece na página é exatamente o que será importado.
+        self._theirs = entrelinhas.visual_preferences() if self._found else {}
+        self._options: dict[str, Gtk.ToggleButton] = {}
+        steps = [(_("Boas-vindas"), self._intro), (_("Seu tema"), self._look),
+                 (_("Área de trabalho"), self._desktop), ("Entrelinhas", self._companion)]
+        if invite:
+            steps = steps[-1:]
+        self._pages = [build() for _label, build in steps]
         self._position = 0
         self._stack = Gtk.Stack(
             vexpand=True, transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT,
@@ -57,58 +69,80 @@ class OnboardingWindow(AuxiliaryWindow):
         )
         for index, page in enumerate(self._pages):
             self._stack.add_named(page, str(index))
-        self._back = Gtk.Button(label=_("Voltar"), css_classes=["flat"])
+        self._steps = self._build_steps([label for label, _build in steps])
+        self._steps.set_visible(not invite)
+        self._count = Gtk.Label(css_classes=["dim-label"], hexpand=True, xalign=0)
+        self._back = Gtk.Button(label=_("Voltar"))
         self._back.connect("clicked", lambda _button: self._go(-1))
         self._next = Gtk.Button(css_classes=["suggested-action"])
         self._next.connect("clicked", lambda _button: self._go(1))
-        self._dots = Gtk.Label(css_classes=["dim-label", "caption"])
-        actions = Gtk.CenterBox(margin_start=18, margin_end=18, margin_top=12, margin_bottom=18)
-        actions.set_start_widget(self._back)
-        actions.set_center_widget(self._dots)
-        actions.set_end_widget(self._next)
-        self._skip = Gtk.Button(label=_("Pular"), css_classes=["flat"])
-        self._skip.connect("clicked", lambda _button: self.close())
-        header = Adw.HeaderBar(show_title=False, show_end_title_buttons=False,
-                               show_start_title_buttons=False)
-        header.pack_end(self._skip)
-        view = Adw.ToolbarView(content=self._stack)
-        view.add_top_bar(header)
-        view.add_bottom_bar(actions)
+        footer = Gtk.Box(spacing=8, css_classes=["welcome-foot"])
+        for widget in (self._count, self._back, self._next):
+            footer.append(widget)
+        self.toasts = Adw.ToastOverlay(child=self._stack)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        for widget in (self._steps, self.toasts):
+            content.append(widget)
+        view = Adw.ToolbarView(content=content)
+        view.add_top_bar(Adw.HeaderBar(css_classes=["central-bar"]))
+        view.add_bottom_bar(footer)
         self.set_content(view)
         self.set_default_widget(self._next)
-        # Fechar de qualquer maneira conta como visto: a apresentação não volta sozinha.
-        self.connect("close-request", lambda _window: self.config.update(
-            {"onboarding_done": True}) or False)
+        self.connect("close-request", self._remember)
         self._go(0)
+
+    def _remember(self, _window: Gtk.Window) -> bool:
+        # Fechar de qualquer maneira conta como visto: nada disto volta sozinho.
+        self.config.update({"onboarding_done": True,
+                            **({"sync_offered": True} if self._found else {})})
+        return False
+
+    @staticmethod
+    def _build_steps(labels: list[str]) -> Gtk.Widget:
+        steps = Adw.WrapBox(child_spacing=6, line_spacing=4, css_classes=["steps"])
+        for index, label in enumerate(labels, 1):
+            step = Gtk.Box(spacing=6, css_classes=["step"])
+            step.append(Gtk.Label(label=str(index), css_classes=["number"],
+                                  valign=Gtk.Align.CENTER))
+            step.append(Gtk.Label(label=label))
+            steps.append(step)
+        return steps
 
     def _go(self, step: int) -> None:
         if self._position + step >= len(self._pages):
-            self.close()
+            if self._apply_companion():
+                self.close()
             return
         self._position = max(0, self._position + step)
         last = self._position == len(self._pages) - 1
         self._stack.set_visible_child_name(str(self._position))
+        child, index = self._steps.get_first_child(), 0
+        while child:
+            (child.add_css_class if index == self._position else child.remove_css_class)("current")
+            child, index = child.get_next_sibling(), index + 1
+        self._count.set_label("" if self._invite else _("Etapa {current} de {total}").format(
+            current=self._position + 1, total=len(self._pages)))
         self._back.set_visible(self._position > 0)
-        self._dots.set_label(f"{self._position + 1} / {len(self._pages)}")
-        # Invisível em vez de removido: o cabeçalho mantém a altura em todas as páginas.
-        self._skip.set_opacity(0 if last else 1)
-        self._skip.set_sensitive(not last)
-        self._next.set_label(
-            _("Começar") if self._position == 0 else _("Concluir") if last else _("Continuar"))
+        self._next.set_label(_("Concluir") if last else _("Continuar"))
         self._next.grab_focus()
 
     @staticmethod
     def _page(title: str, text: str, *widgets: Gtk.Widget,
               icon: Gtk.Image | None = None) -> Gtk.ScrolledWindow:
         """Rola quando a janela é baixa demais, em vez de cortar o conteúdo."""
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, valign=Gtk.Align.CENTER,
-                       margin_start=20, margin_end=20, margin_top=12, margin_bottom=24)
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_start=20,
+                       margin_end=20, margin_top=20, margin_bottom=20)
         if icon:
             page.append(icon)
-        page.append(Gtk.Label(label=title, css_classes=["serif-title", "title-1"], wrap=True,
-                              justify=Gtk.Justification.CENTER))
-        page.append(Gtk.Label(label=text, wrap=True, justify=Gtk.Justification.CENTER,
-                              css_classes=["body"], max_width_chars=46, margin_bottom=6))
+            page.set_valign(Gtk.Align.CENTER)
+        centered = icon is not None
+        page.append(Gtk.Label(
+            label=title, css_classes=["serif-title", "title-1"], wrap=True, xalign=0.5 if centered
+            else 0, justify=Gtk.Justification.CENTER if centered else Gtk.Justification.LEFT))
+        page.append(Gtk.Label(
+            label=text, wrap=True, css_classes=["dim-label"], xalign=0.5 if centered else 0,
+            max_width_chars=48 if centered else -1, margin_bottom=4,
+            justify=Gtk.Justification.CENTER if centered else Gtk.Justification.LEFT))
         for widget in widgets:
             page.append(widget)
         return Gtk.ScrolledWindow(
@@ -118,11 +152,10 @@ class OnboardingWindow(AuxiliaryWindow):
 
     def _intro(self) -> Gtk.Widget:
         return self._page(
-            APP_NAME,
-            _("Pequenas anotações para grandes ideias.\n\nEscreva uma nota, deixe-a sobre a área "
-              "de trabalho e volte a ela quando precisar. Tudo é salvo sozinho, só neste "
-              "computador."),
-            icon=Gtk.Image(icon_name=APP_ID, pixel_size=128, halign=Gtk.Align.CENTER),
+            _("Pequenas anotações para grandes ideias."),
+            _("Escreva uma nota, deixe-a sobre a área de trabalho e volte a ela quando precisar. "
+              "Tudo é salvo sozinho, só neste computador."),
+            icon=Gtk.Image(icon_name=APP_ID, pixel_size=112, halign=Gtk.Align.CENTER),
         )
 
     @staticmethod
@@ -135,78 +168,158 @@ class OnboardingWindow(AuxiliaryWindow):
 
     def _look(self) -> Gtk.Widget:
         self._sample = NoteSample()
-        theme = Choice(
-            [("system", {"label": _("Sistema")}), ("light", {"label": _("Claro")}),
-             ("dark", {"label": _("Escuro")})],
-            lambda value: self.config.update({"theme": value}),
-        )
-        theme.select(self.config["theme"])
-        self._styles = Choice([(name, {"label": STYLE_LABELS[name]}) for name in STYLES],
-                              lambda value: self._choose(default_style=value))
-        self._styles.select(self.config["default_style"])
-        self._colors = ColorPicker(lambda color: self._choose(default_color=color),
-                                   columns=len(COLORS) + 1)
-        self._colors.set_halign(Gtk.Align.START)
-        self._hint = Gtk.Label(xalign=0, wrap=True, css_classes=["caption", "dim-label"])
         manager = Adw.StyleManager.get_default()
+        system = Adw.SwitchRow(title=FOLLOW_SYSTEM, subtitle=FOLLOW_SYSTEM_HINT,
+                               active=self.config["theme"] == SYSTEM)
+        system.connect("notify::active", lambda row, _p: follow_system(
+            self.config, manager.get_dark(), row.get_active()))
+
+        def changed(name: str) -> None:
+            if name == "theme":
+                system.set_active(self.config["theme"] == SYSTEM)
+                self._show_sample()
+
+        stop = self.config.connect(changed)
+        self.connect("destroy", lambda _window: stop())
+        group = Adw.PreferencesGroup()
+        group.add(system)
+        self._styles = Choice([(name, {"label": STYLE_LABELS[name]}) for name in STYLES],
+                              self._choose_style)
+        self._styles.select(self.config["default_style"])
         handler = manager.connect("notify::dark", self._show_dark)
         self.connect("destroy", lambda _window: manager.disconnect(handler))
         self._show_dark(manager)
-        page = self._page(
-            _("Do seu jeito"), _("Escolha o ponto de partida. Cada nota pode ter outra aparência."),
-            self._sample, self._field(_("Tema do aplicativo"), theme),
-            self._field(_("Estilo das novas notas"), self._styles),
-            self._field(_("Cor inicial"), self._colors, self._hint),
+        self._show_sample()
+        return self._page(
+            _("Seu espaço, sua luz."),
+            _("Escolha a atmosfera das suas anotações e o ponto de partida das novas notas. Cada "
+              "uma pode mudar depois."),
+            AtmospherePicker(self.config), group,
+            self._field(_("Estilo das novas notas"), self._styles, self._sample),
         )
-        self._choose()
-        return page
 
     def _show_dark(self, manager: Adw.StyleManager, _property: GObject.ParamSpec | None = None) -> None:
         (self._sample.add_css_class if manager.get_dark()
          else self._sample.remove_css_class)("dark")
 
-    def _choose(self, **changes: str) -> None:
-        self.config.update(changes)
-        color, style = self.config["default_color"], self.config["default_style"]
-        self._colors.select(color)
-        self._colors.set_style(style)
-        # A legenda ocupa sempre uma linha: trocar de estilo não move os controles.
-        self._hint.set_label(COLOR_HINTS.get(style, ""))
-        self._sample.show(color, style)
+    def _choose_style(self, style: str) -> None:
+        self.config["default_style"] = style
+        self._show_sample()
+
+    def _show_sample(self) -> None:
+        self._sample.show(self.config["default_color"], self.config["default_style"])
 
     def _desktop(self) -> Gtk.Widget:
-        group = Adw.PreferencesGroup(hexpand=True)
-        group.add(ExtensionRow(self.central.app))
+        start = Adw.SwitchRow(title=_("Iniciar com o sistema"), active=autostart.is_enabled(),
+                              subtitle=_("As notas voltam ao lugar e os lembretes chegam na hora"))
+        start.connect("notify::active", lambda row, _p: autostart.set_enabled(row.get_active()))
+        group = Adw.PreferencesGroup()
+        group.add(ExtensionRow(self.app))
+        group.add(start)
         return self._page(
-            _("Sobre o papel de parede"),
-            _("Uma pequena extensão do GNOME mantém as notas na área de trabalho, abaixo das "
+            _("À vista, sem atrapalhar."),
+            _("Uma pequena extensão do GNOME mantém as notas sobre o papel de parede, abaixo das "
               "janelas. Sem ela, as notas abrem em janelas comuns."), group,
         )
 
-    def _startup(self) -> Gtk.Widget:
-        row = Adw.SwitchRow(title=_("Iniciar com o sistema"), active=autostart.is_enabled())
-        row.connect("notify::active", lambda row, _p: autostart.set_enabled(row.get_active()))
-        group = Adw.PreferencesGroup(hexpand=True)
-        group.add(row)
-        return self._page(
-            _("Sempre por perto"),
-            _("Ao entrar na sessão, suas notas voltam ao lugar e os lembretes chegam na hora."),
-            group,
-        )
+    # Entrelinhas
 
     def _companion(self) -> Gtk.Widget:
-        if self._found:
+        if not self._found:
+            visit = Gtk.Button(label=_("Conhecer o Entrelinhas"), halign=Gtk.Align.START)
+            visit.connect("clicked", lambda _button: Gtk.UriLauncher.new(
+                entrelinhas.WEBSITE).launch(self, None, None))
             return self._page(
-                _("Junto do Entrelinhas"),
-                _("Quando uma nota pedir mais espaço, escolha “Continuar no Entrelinhas” no menu "
-                  "dela. O documento e a nota continuam vinculados."),
-            )
-        visit = Gtk.Button(label=_("Conhecer o Entrelinhas"), halign=Gtk.Align.CENTER,
-                           css_classes=["pill"])
-        visit.connect("clicked", lambda _button: Gtk.UriLauncher.new(entrelinhas.WEBSITE).launch(
-            self, None, None))
+                _("Conheça também o Entrelinhas."),
+                _("Algumas ideias precisam de um pouco mais de espaço. O Entrelinhas é um editor "
+                  "de textos feito para acompanhar seus pensamentos."), visit)
+        if self.app.sync.enabled:
+            return self._page(
+                _("O Entrelinhas já está por perto."),
+                _("A sincronização está ligada: a aparência acompanha os dois aplicativos e a seta "
+                  "de cada nota abre uma cópia dela no Entrelinhas."))
+        badges = Adw.WrapBox(child_spacing=6, line_spacing=6)
+        for text in self._badges():
+            badges.append(Gtk.Label(label=text, css_classes=["badge"]))
+        badges.set_visible(bool(self._theirs))
+        choices = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        for name, title, text in self._choices():
+            choices.append(self._option(name, title, text))
+        self._options["sync"].set_active(True)
         return self._page(
-            _("Conheça também o Entrelinhas"),
-            _("Algumas ideias precisam de um pouco mais de espaço.\n\nContinue suas anotações no "
-              "Entrelinhas, um editor de textos feito para acompanhar seus pensamentos."), visit,
-        )
+            _("Encontramos o Entrelinhas neste computador."),
+            _("Quer trazer sua atmosfera de escrita e ligar a passagem de notas entre os dois "
+              "aplicativos? Tudo pode ser mudado depois nas configurações."),
+            badges, choices)
+
+    def _badges(self) -> list[str]:
+        values = to_local(self._theirs)
+        labels = []
+        if "theme" in values:
+            labels.append(_("Atmosfera: {name}").format(name=ATMOSPHERES[values["theme"]].label))
+        if "default_font" in values:
+            labels.append(_("Fonte: {name}").format(name=FONT_LABELS[values["default_font"]]))
+        if "default_font_size" in values:
+            labels.append(_("Tamanho proporcional: {size}").format(
+                size=values["default_font_size"]))
+        if "cursor" in values:
+            labels.append(CURSOR_LABELS[values["cursor"]])
+        if labels and self._restyles:
+            labels.append(_("Novas notas: Atmosfera"))
+        return labels
+
+    @property
+    def _restyles(self) -> bool:
+        """Quem atualiza passa a criar notas na atmosfera importada; as existentes não mudam."""
+        return self._invite and self.config["default_style"] != "atmosphere"
+
+    def _choices(self) -> list[tuple[str, str, str]]:
+        both = _("Os dois acompanham o mesmo tema, fonte e cursor, e cada nota ganha uma seta que "
+                 "abre uma cópia no Entrelinhas. Versões antigas do Entrelinhas ainda não "
+                 "acompanham as mudanças de aparência.")
+        choices = [("sync", _("Importar e sincronizar") if self._theirs
+                    else _("Sincronizar"), both)]
+        if self._theirs:
+            choices.append((
+                "import", _("Apenas importar aparência agora"),
+                _("Copia o tema e a fonte uma única vez. Depois, cada aplicativo segue por si.")))
+        choices.append(("none", _("Começar separado"),
+                        _("Nada muda agora. A sincronização pode ser ligada nas configurações.")))
+        return choices
+
+    def _option(self, name: str, title: str, text: str) -> Gtk.ToggleButton:
+        heading = Gtk.Box(spacing=8)
+        heading.append(Gtk.Label(label=title, xalign=0, wrap=True, css_classes=["option-title"]))
+        if name == "sync":
+            heading.append(Gtk.Label(label=_("Recomendado"), css_classes=["badge", "strong"],
+                                     valign=Gtk.Align.CENTER))
+        labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        labels.append(heading)
+        labels.append(Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["dim-label"]))
+        content = Gtk.Box(spacing=11)
+        content.append(Gtk.Box(css_classes=["dot"], valign=Gtk.Align.START))
+        content.append(labels)
+        option = Gtk.ToggleButton(child=content, css_classes=["option"],
+                                  group=self._options.get("sync"),
+                                  accessible_role=Gtk.AccessibleRole.RADIO)
+        option.update_property(
+            [Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION], [title, text])
+        self._options[name] = option
+        return option
+
+    def _apply_companion(self) -> bool:
+        """Só a conclusão aplica a escolha; fechar a janela não muda nada."""
+        chosen = next((name for name, option in self._options.items() if option.get_active()),
+                      "none")
+        if chosen == "none":
+            return True
+        if chosen == "sync" and not set_sync(self.app, self._theirs, self._warn):
+            return False
+        if chosen == "import":
+            self.config.update(to_local(self._theirs))
+        if self._theirs and self._restyles:
+            self.config["default_style"] = "atmosphere"
+        return True
+
+    def _warn(self, message: str) -> None:
+        self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=5))
