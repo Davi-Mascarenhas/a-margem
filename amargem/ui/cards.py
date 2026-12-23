@@ -16,6 +16,7 @@ from ..i18n import _, ngettext
 from ..models import KIND_LABELS, Note, progress
 from ..reminders import parse
 from .looks import apply_look
+from .send_button import SendButton
 
 PREVIEW_LINES = 7
 THUMBNAIL = 480
@@ -108,6 +109,16 @@ def describe(note: Note) -> str:
     return text[:160] if text != display_title(note) else KIND_LABELS[note.kind]
 
 
+def footer_detail(note: Note) -> str:
+    """O que mais ajuda a reconhecer a nota: lembrete, progresso ou etiquetas."""
+    if note.reminder_due:
+        return format_datetime(parse(note.reminder_due))
+    if note.kind == "checklist" and note.data.get("items"):
+        done, total = progress(note)
+        return _("{done} de {total}").format(done=done, total=total)
+    return ", ".join(note.tags)
+
+
 class NoteView(Gtk.Box):
     """Base comum: gestos, seleção e atualização a partir do item do modelo."""
 
@@ -124,6 +135,7 @@ class NoteView(Gtk.Box):
                                      lambda: actions.toggle_favorite(self.item))
         self.more = self._button("view-more-symbolic", _("Ações"),
                                  lambda: actions.show_menu(self.item, self.more))
+        self.send = SendButton(lambda: actions.send(self.item))
         click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
         click.connect("pressed", self._on_secondary)
         self.add_controller(click)
@@ -166,6 +178,9 @@ class NoteView(Gtk.Box):
         )
         for button in (self.favorite, self.more):
             button.set_visible(not selecting)
+        self.send.set_visible(
+            self.actions.can_send and not selecting and not note.is_deleted)
+        self.send.show_state(self.actions.send_state(note.id), animated=self.actions.animated)
         self.update_property([Gtk.AccessibleProperty.LABEL], [display_title(note)])
 
     def _edited(self) -> str:
@@ -175,16 +190,20 @@ class NoteView(Gtk.Box):
 class NoteCard(NoteView):
     def __init__(self, actions: Any):
         super().__init__(
-            actions, orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["note-card"],
-            height_request=190, width_request=210,
+            actions, orientation=Gtk.Orientation.VERTICAL, spacing=5, css_classes=["note-card"],
+            height_request=140, width_request=260,
         )
         self.set_overflow(Gtk.Overflow.HIDDEN)
         self._title = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END,
                                 css_classes=["card-title"])
-        header = Gtk.Box(spacing=2, height_request=26)
-        for widget in (self._title, self.favorite, self.more, self.check):
+        self._close = self._button("window-close-symbolic", _("Fechar sem excluir"),
+                                   lambda: actions.close_note(self.item))
+        controls = Gtk.Box(spacing=2, css_classes=["card-actions"])
+        for widget in (self.send, self.more, self._close):
+            controls.append(widget)
+        header = Gtk.Box(spacing=6, height_request=26)
+        for widget in (self._title, controls, self.check):
             header.append(widget)
-        self.more.add_css_class("card-actions")
         self._text = Gtk.Label(
             xalign=0, yalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, vexpand=True,
             hexpand=True,
@@ -193,12 +212,16 @@ class NoteCard(NoteView):
         self._picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, vexpand=True,
                                     hexpand=True)
         self._picture.add_css_class("card-picture")
+        self._alarm = Gtk.Image(icon_name="alarm-symbolic", pixel_size=13, tooltip_text=_("Lembrete"))
+        self._detail = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END)
+        self._pin = Gtk.Image(icon_name="view-pin-symbolic", pixel_size=13,
+                              tooltip_text=_("Fixada no início"))
+        self._star = Gtk.Image(icon_name="starred-symbolic", pixel_size=13,
+                               tooltip_text=_("Favorita"))
         self._icon = Gtk.Image(pixel_size=13)
-        self._alarm = Gtk.Image(icon_name="alarm-symbolic", pixel_size=13)
-        self._pin = Gtk.Image(icon_name="view-pin-symbolic", pixel_size=13)
-        self._meta = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END)
+        self._date = Gtk.Label(xalign=1)
         footer = Gtk.Box(spacing=7, css_classes=["card-meta"])
-        for widget in (self._meta, self._pin, self._alarm, self._icon):
+        for widget in (self._alarm, self._detail, self._pin, self._star, self._icon, self._date):
             footer.append(widget)
         body = Gtk.Box(vexpand=True)
         body.append(self._text)
@@ -223,19 +246,17 @@ class NoteCard(NoteView):
         # Palavras longas quebram sem ganhar um hífen que não existe no texto.
         self._text.set_markup(f'<span insert_hyphens="false">{markup}</span>')
         icon, state = display_state(note, self.actions.notes_hidden)
-        self._icon.set_visible(bool(icon))
+        # Na área de trabalho é o caso comum; só o que foge dele merece um sinal.
+        self._icon.set_visible(bool(icon) and icon != "video-display-symbolic")
         self._icon.set_from_icon_name(icon or None)
         self._icon.set_tooltip_text(state)
         self._pin.set_visible(note.is_pinned)
-        self._pin.set_tooltip_text(_("Fixada no início"))
-        due = note.reminder_due
-        self._alarm.set_visible(bool(due))
-        if due:
-            self._alarm.set_tooltip_text(format_datetime(parse(due)))
-        self._meta.set_label(self._edited())
-        (self.favorite.remove_css_class if note.is_favorite else self.favorite.add_css_class)(
-            "card-actions"
-        )
+        self._star.set_visible(note.is_favorite)
+        self._close.set_visible(
+            note.is_open and not (note.is_deleted or note.is_archived or self.actions.selecting))
+        self._alarm.set_visible(bool(note.reminder_due))
+        self._detail.set_label(footer_detail(note))
+        self._date.set_label(self._edited())
 
 
 class NoteRow(NoteView):
@@ -251,8 +272,8 @@ class NoteRow(NoteView):
         labels.append(self._text)
         self._state = Gtk.Image(pixel_size=14, css_classes=["card-meta"])
         self._date = Gtk.Label(css_classes=["card-meta"])
-        for widget in (self.check, self._dot, labels, self._state, self._date, self.favorite,
-                       self.more):
+        for widget in (self.check, self._dot, labels, self._state, self._date, self.send,
+                       self.favorite, self.more):
             self.append(widget)
 
     def refresh(self) -> None:

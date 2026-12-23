@@ -15,6 +15,7 @@ from .appearance import AppearancePopover
 from .item_editors import ChecklistEditor, LinksEditor
 from .looks import apply_look
 from .media_editors import CountdownEditor, ImageEditor
+from .send_button import SendButton, Sender
 from .text_editor import CodeEditor, MarkdownEditor, TextEditor
 
 if TYPE_CHECKING:
@@ -38,6 +39,7 @@ class NoteWindow(Gtk.ApplicationWindow):
         self.editor: Any = None
         self._editor_kind = ""
         self._open_popovers = 0
+        self._sender = Sender(app.send_to_entrelinhas, lambda _id: self._show_send(), self.toast)
         self._build()
         self._add_actions()
         self._update_handler = self.notebook.connect("note-updated", self._on_note_updated)
@@ -80,6 +82,8 @@ class NoteWindow(Gtk.ApplicationWindow):
             controls.append(widget)
         header = Gtk.Box(spacing=4, css_classes=["note-header"])
         header.append(self._title)
+        self._send = SendButton(lambda: self._sender.send(self.note.id))
+        header.append(self._send)
         # Fora de uso, os controles não ocupam espaço: o título aproveita a largura toda.
         self._controls = Gtk.Revealer(
             child=controls, transition_type=Gtk.RevealerTransitionType.SLIDE_LEFT)
@@ -136,11 +140,16 @@ class NoteWindow(Gtk.ApplicationWindow):
         if kind == "countdown":
             return CountdownEditor(self._update, edit)
         if kind == "code":
-            return CodeEditor(edit)
+            return CodeEditor(edit, self._block_cursor)
         if kind == "markdown":
-            return MarkdownEditor(edit, self._toggle_preview)
+            return MarkdownEditor(edit, self._toggle_preview, self._block_cursor)
         placeholder = _("Do que você quer lembrar?") if kind == "reminder" else ""
-        return TextEditor(edit, placeholder)
+        return TextEditor(edit, placeholder, self._block_cursor)
+
+    def _block_cursor(self, note: Note) -> bool:
+        if note.style == "terminal":
+            return note.data.get("block_cursor", True)
+        return note.style == "atmosphere" and self.app.config["cursor"] == "block"
 
     # Estado
 
@@ -170,9 +179,15 @@ class NoteWindow(Gtk.ApplicationWindow):
         self.toasts.set_visible(not note.is_collapsed)
         self.set_resizable(not (note.is_locked or note.is_collapsed))
         self._appearance.show_note(note)
+        self._show_send()
         (self.remove_css_class if self.app.config["animations"] else self.add_css_class)(
             "no-animations"
         )
+
+    def _show_send(self) -> None:
+        self._send.set_visible(self.app.can_send)
+        self._send.show_state(
+            self._sender.state(self.note.id), animated=self.app.config["animations"])
 
     def _show_reminder(self) -> None:
         note = self.note
@@ -235,6 +250,7 @@ class NoteWindow(Gtk.ApplicationWindow):
     def _on_destroy(self, _window: Gtk.Window) -> None:
         for handler in (self._update_handler, self._broken_handler, self._failed_handler):
             self.notebook.disconnect(handler)
+        self._sender.close()
         if isinstance(self.editor, CountdownEditor):
             self.editor.close()
 

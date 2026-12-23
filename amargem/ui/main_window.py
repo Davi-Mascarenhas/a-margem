@@ -5,16 +5,17 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 from .. import APP_ID, APP_NAME, entrelinhas, exchange, shell
 from ..i18n import _, ngettext
-from ..models import KIND_LABELS, KINDS, Note
+from ..models import KIND_LABELS, KINDS, Note, painted
 from ..notebook import SECTIONS
 from . import dialogs
 from .cards import NoteCard, NoteItem, NoteRow
 from .looks import look_sheet
 from .pickers import ColorPicker
+from .send_button import Sender
 
 if TYPE_CHECKING:
     from ..app import Application
@@ -57,7 +58,8 @@ class SidebarRow(Gtk.ListBoxRow):
         self.key = key
         self.label = label
         self._count = Gtk.Label(css_classes=["count"])
-        box = Gtk.Box(spacing=11, margin_start=6, margin_end=6)
+        box = Gtk.Box(spacing=9, margin_end=6)
+        box.append(Gtk.Box(css_classes=["nav-mark"]))
         box.append(Gtk.Image(icon_name=icon))
         box.append(Gtk.Label(label=label, xalign=0, hexpand=True, ellipsize=3))
         box.append(self._count)
@@ -79,11 +81,12 @@ class MainWindow(Adw.ApplicationWindow):
             default_height=self.config["window_height"],
         )
         self.selecting = False
-        self._closed = False
+        self._closed = self._narrow = False
         self._section, self._tag = "all", ""
         self._kind, self._color = "", ""
         self._items: dict[str, NoteItem] = {}
         self._undo: Callable[[], None] | None = None
+        self.sender = Sender(app.send_to_entrelinhas, self._send_changed, self.toast)
         self._refresh_source = 0
         self._tag_names: list[str] = []
         self._preferences: Any = None
@@ -106,92 +109,108 @@ class MainWindow(Adw.ApplicationWindow):
     # Montagem
 
     def _build(self) -> None:
-        self._split = Adw.NavigationSplitView(
-            min_sidebar_width=210, max_sidebar_width=250, sidebar_width_fraction=0.22,
-            show_content=True,
+        # Recolhida de propósito em qualquer largura: a barra desliza por cima do mural, que não
+        # muda de lugar.
+        self._split = Adw.OverlaySplitView(
+            collapsed=True, show_sidebar=False, min_sidebar_width=236, max_sidebar_width=236,
+            enable_show_gesture=False, css_classes=["mural"],
         )
-        self._split.set_sidebar(Adw.NavigationPage(title=APP_NAME, child=self._build_sidebar()))
-        self._split.set_content(Adw.NavigationPage(title=_("Notas"), child=self._build_content()))
-        self.toasts = Adw.ToastOverlay(child=self._split)
+        content = self._build_content()
+        self._split.set_sidebar(self._build_sidebar())
+        self._split.set_content(content)
+        self._panel = Gtk.ToggleButton(
+            icon_name="sidebar-show-symbolic", css_classes=["flat"],
+            tooltip_text=_("Barra lateral (F9)"))
+        self._panel.bind_property(
+            "active", self._split, "show-sidebar",
+            GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
+        self._split.connect("notify::show-sidebar", self._sidebar_toggled)
+        self._create = Gtk.Button(icon_name="list-add-symbolic", css_classes=["flat"],
+                                  tooltip_text=_("Criar nota"), action_name="app.new-note")
+        header = Adw.HeaderBar(css_classes=["central-bar"], show_title=False)
+        header.pack_start(self._panel)
+        header.pack_start(Gtk.Label(label=APP_NAME, css_classes=["brand"], margin_start=4))
+        header.pack_end(self._create)
+        self._toolbar = Adw.ToolbarView(content=self._split)
+        self._toolbar.add_top_bar(header)
+        self._selection_bar = self._build_selection_bar()
+        self._toolbar.add_bottom_bar(self._selection_bar)
+        self._toolbar.set_reveal_bottom_bars(False)
+        self.toasts = Adw.ToastOverlay(child=self._toolbar)
         self.set_content(self.toasts)
+        self._show_hidden()
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 720sp"))
-        narrow.add_setter(self._split, "collapsed", True)
-        # Em janelas estreitas, estas opções continuam no menu.
-        for widget in (self._layout_button, self._hide_button, self._select_everything,
-                       self._selected_label):
+        narrow.connect("apply", lambda _b: setattr(self, "_narrow", True))
+        narrow.connect("unapply", lambda _b: setattr(self, "_narrow", False))
+        for widget in (self._select_everything, self._selected_label):
             narrow.add_setter(widget, "visible", False)
         self.add_breakpoint(narrow)
 
     def _build_sidebar(self) -> Gtk.Widget:
-        self._sections = Gtk.ListBox(css_classes=["navigation-sidebar", "central-sidebar"])
+        self.search = Gtk.SearchEntry(placeholder_text=_("Buscar notas"), hexpand=True,
+                                      search_delay=60)
+        self.search.connect("search-changed", lambda _entry: self.refresh())
+        self.search.connect("stop-search", self._stop_search)
+        self.search.connect("activate", lambda _entry: self._open_first())
+        self._filter = Gtk.MenuButton(icon_name="a-margem-filter-symbolic", css_classes=["flat"],
+                                      popover=self._build_filter(), tooltip_text=_("Filtrar"))
+        self._more = Gtk.MenuButton(icon_name="view-more-symbolic", css_classes=["flat"],
+                                    tooltip_text=_("Criar, ordenar e outras ações"))
+        tools = Gtk.Box(spacing=2, css_classes=["tools"], margin_start=12, margin_end=8,
+                        margin_top=12, margin_bottom=8)
+        for widget in (self.search, self._filter, self._more):
+            tools.append(widget)
+
+        self._sections = Gtk.ListBox()
         self._rows = {key: SidebarRow(key, label, icon) for key, label, icon in SECTION_ROWS}
         for row in self._rows.values():
             self._sections.append(row)
-        self._tags = Gtk.ListBox(css_classes=["navigation-sidebar", "central-sidebar"])
-        self._tags_title = Gtk.Label(label=_("Etiquetas"), xalign=0, margin_start=18, margin_top=8,
-                                     css_classes=["caption-heading", "dim-label"])
+        self._tags = Gtk.ListBox()
+        self._tags_title = Gtk.Label(label=_("ETIQUETAS"), xalign=0, margin_start=20,
+                                     margin_top=16, margin_bottom=5, css_classes=["nav-title"])
         self._sections.connect("row-selected", self._section_selected)
         self._tags.connect("row-selected", self._tag_selected)
         for rows in (self._sections, self._tags):
-            rows.connect("row-activated", lambda *_args: self._split.set_show_content(True))
+            rows.connect("row-activated", lambda *_args: self._narrow and self._close_sidebar())
         clicks = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
         clicks.connect("pressed", self._tag_menu)
         self._tags.add_controller(clicks)
         lists = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         for widget in (self._sections, self._tags_title, self._tags):
             lists.append(widget)
-        settings = Gtk.Button(css_classes=["flat"], action_name="app.preferences",
-                              margin_start=6, margin_end=6, margin_top=6, margin_bottom=6)
-        content = Gtk.Box(spacing=11, margin_start=2)
+
+        content = Gtk.Box(spacing=9)
         content.append(Gtk.Image(icon_name="emblem-system-symbolic"))
-        content.append(Gtk.Label(label=_("Configurações"), xalign=0, css_classes=["body"]))
-        settings.set_child(content)
-        view = Adw.ToolbarView(content=Gtk.ScrolledWindow(
-            child=lists, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        header = Adw.HeaderBar(title_widget=Gtk.Label(
-            label=APP_NAME, css_classes=["serif-title", "title-3"]))
-        view.add_top_bar(header)
-        view.add_bottom_bar(settings)
-        return view
+        content.append(Gtk.Label(label=_("Configurações"), xalign=0, hexpand=True))
+        content.append(Gtk.Label(label="Ctrl+,", css_classes=["count"]))
+        settings = Gtk.Button(css_classes=["flat"], action_name="app.preferences", child=content,
+                              hexpand=True)
+        settings.connect("clicked", lambda _button: self._close_sidebar())
+        footer = Gtk.Box(css_classes=["settings"])
+        footer.append(settings)
+        drawer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["drawer"])
+        for widget in (tools, Gtk.ScrolledWindow(
+                child=lists, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True), footer):
+            drawer.append(widget)
+        return drawer
 
-    def _build_content(self) -> Gtk.Widget:
-        self._create = Adw.SplitButton(icon_name="list-add-symbolic", tooltip_text=_("Criar nota"),
-                                       action_name="app.new-note",
-                                       dropdown_tooltip=_("Tipos e modelos"))
-        self.search = Gtk.SearchEntry(placeholder_text=_("Pesquisar"), hexpand=True,
-                                      search_delay=60)
-        self.search.connect("search-changed", lambda _entry: self.refresh())
-        self.search.connect("stop-search", lambda entry: entry.set_text(""))
-        self.search.connect("activate", lambda _entry: self._open_first())
-        header = Adw.HeaderBar(title_widget=Adw.Clamp(child=self.search, maximum_size=420))
-        header.pack_start(self._create)
-
-        menu = Gio.Menu()
-        order = Gio.Menu()
+    def _more_menu(self) -> Gio.Menu:
+        menu, order, more = Gio.Menu(), Gio.Menu(), Gio.Menu()
+        menu.append_submenu(_("Nova nota"), self._create_menu())
         for key, label in SORTS:
             order.append(label, f"win.sort::{key}")
         menu.append_section(_("Ordenar por"), order)
-        more = Gio.Menu()
-        more.append(_("Alternar entre grade e lista"), "win.toggle-layout")
-        more.append(_("Mostrar ou ocultar notas"), "app.toggle-notes")
+        grid = self.config["layout"] == "grid"
+        more.append(_("Ver em lista") if grid else _("Ver em grade"), "win.toggle-layout")
+        more.append(_("Mostrar as notas") if self.notes_hidden else _("Ocultar todas as notas"),
+                    "app.toggle-notes")
         more.append(_("Selecionar notas"), "win.select")
         more.append(_("Trazer notas para a tela"), "win.rearrange")
         more.append(_("Importar…"), "win.import")
         menu.append_section(None, more)
-        end = Gtk.Box(spacing=2)
-        self._layout_button = Gtk.Button(css_classes=["flat"], action_name="win.toggle-layout")
-        self._hide_button = Gtk.ToggleButton(css_classes=["flat"])
-        self._hide_button.connect("toggled", self._hide_toggled)
-        self._filter = Gtk.MenuButton(icon_name="a-margem-filter-symbolic", css_classes=["flat"],
-                                      popover=self._build_filter(), tooltip_text=_("Filtrar"))
-        for widget in (
-            self._filter, self._layout_button, self._hide_button,
-            Gtk.MenuButton(icon_name="view-more-symbolic", menu_model=menu, css_classes=["flat"],
-                           tooltip_text=_("Ordenar e outras ações")),
-        ):
-            end.append(widget)
-        header.pack_end(end)
+        return menu
 
+    def _build_content(self) -> Gtk.Widget:
         self._banner = Adw.Banner(title=_("Suas notas estão ocultas."), button_label=_("Mostrar"))
         self._banner.connect("button-clicked", lambda _b: self.config.update(
             {"notes_hidden": False}))
@@ -202,10 +221,9 @@ class MainWindow(Adw.ApplicationWindow):
         self._summary = Gtk.Label(css_classes=["dim-label"], valign=Gtk.Align.BASELINE)
         self._empty_trash = Gtk.Button(label=_("Esvaziar lixeira"), css_classes=["flat", "error"],
                                        action_name="win.empty-trash", visible=False)
-        heading = Gtk.Box(spacing=10, margin_start=24, margin_end=24, margin_top=12,
-                          margin_bottom=6)
+        self._heading = Gtk.Box(spacing=10, margin_start=24, margin_end=24, margin_top=16)
         for widget in (self._title, self._summary, self._empty_trash):
-            heading.append(widget)
+            self._heading.append(widget)
 
         self._grid = Gtk.GridView(
             model=Gtk.NoSelection(model=self._store), factory=self._factory(NoteCard),
@@ -229,16 +247,12 @@ class MainWindow(Adw.ApplicationWindow):
         self._stack.add_named(self._empty, "empty")
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        for widget in (self._banner, self._extension_banner, heading, self._stack):
+        for widget in (self._banner, self._extension_banner, self._heading, self._stack):
             box.append(widget)
-        view = Adw.ToolbarView(content=box)
-        view.add_top_bar(header)
-        self._selection_bar = self._build_selection_bar()
-        view.add_bottom_bar(self._selection_bar)
-        view.set_reveal_bottom_bars(False)
-        self._toolbar = view
-        self._show_layout()
-        self._show_hidden()
+        # O detalhe em arco-íris da Pride; nas outras atmosferas, é invisível.
+        view = Gtk.Overlay(child=box)
+        view.add_overlay(Gtk.Box(css_classes=["spectrum"], halign=Gtk.Align.END,
+                                 valign=Gtk.Align.END, can_target=False))
 
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self._on_key)
@@ -301,6 +315,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _add_actions(self) -> None:
         simple: dict[str, Callable[[], None]] = {
             "search": self._focus_search,
+            "sidebar": lambda: self._split.set_show_sidebar(not self._split.get_show_sidebar()),
             "close": self.close,
             "select": self.start_selecting,
             "toggle-layout": lambda: self.config.update(
@@ -350,7 +365,7 @@ class MainWindow(Adw.ApplicationWindow):
         sort.connect("activate", lambda _a, value: self.config.update(
             {"sort": value.get_string()}))
         self.add_action(sort)
-        for name, accelerators in (("search", ["<Control>f"]), ("close", ["<Control>w"]),
+        for name, accelerators in (("search", ["<Control>f"]), ("sidebar", ["F9"]), ("close", ["<Control>w"]),
                                    ("select", ["<Control>e"])):
             self.app.set_accels_for_action(f"win.{name}", accelerators)
 
@@ -416,6 +431,27 @@ class MainWindow(Adw.ApplicationWindow):
         if undo:
             undo()
             self._undo_toast.dismiss()
+
+    @property
+    def can_send(self) -> bool:
+        return self.app.can_send
+
+    @property
+    def animated(self) -> bool:
+        return self.config["animations"]
+
+    def send_state(self, note_id: str) -> str:
+        return self.sender.state(note_id)
+
+    def send(self, item: NoteItem) -> None:
+        self.sender.send(item.note.id)
+
+    def _send_changed(self, note_id: str) -> None:
+        if item := self._items.get(note_id):
+            item.emit("changed")
+
+    def close_note(self, item: NoteItem) -> None:
+        self._update([item.note.id], is_open=False)
 
     def toggle_favorite(self, item: NoteItem) -> None:
         self._toggle([item.note.id], "is_favorite")
@@ -536,7 +572,8 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _color_selected(self, color: str) -> None:
         self._batch_colors.popdown()
-        self._update(self._selected_ids(), color=color)
+        for note_id in self._selected_ids():
+            self.notebook.update(note_id, **painted(self.notebook.get(note_id), color))
 
     # Lista
 
@@ -570,7 +607,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._replace_items(items)
         self._show_sidebar()
         self._show_heading(len(notes), bool(text or self._kind or self._color))
-        self._create.set_menu_model(self._create_menu())
+        self._more.set_menu_model(self._more_menu())
         self._show_extension()
         if self.selecting:
             self._show_batch()
@@ -618,6 +655,8 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _show_heading(self, count: int, filtered: bool) -> None:
         title = self._tag or self._rows[self._section].label
+        # No mural inteiro, as notas falam por si.
+        self._heading.set_visible(bool(self._tag or filtered) or self._section != "all")
         self._title.set_label(title)
         self._summary.set_label(
             ngettext("{count} nota", "{count} notas", count).format(count=count) if count else ""
@@ -739,12 +778,32 @@ class MainWindow(Adw.ApplicationWindow):
             self.app.new_note()
 
     def _focus_search(self) -> None:
-        self._split.set_show_content(True)
+        self._split.set_show_sidebar(True)
         self.search.grab_focus()
+
+    def _stop_search(self, entry: Gtk.SearchEntry) -> None:
+        if entry.get_text():
+            entry.set_text("")
+        else:
+            self._close_sidebar()
+
+    def _close_sidebar(self) -> None:
+        self._split.set_show_sidebar(False)
+
+    def _sidebar_toggled(self, *_args: object) -> None:
+        if self._split.get_show_sidebar():
+            row = self._sections.get_selected_row() or self._tags.get_selected_row()
+            if row:
+                row.grab_focus()
+        else:
+            self._panel.grab_focus()
 
     def _on_key(self, _controller, value: int, _code: int, state: Gdk.ModifierType) -> bool:
         if value == Gdk.KEY_Escape and self.selecting:
             self.stop_selecting()
+            return True
+        if value == Gdk.KEY_Escape and self._split.get_show_sidebar():
+            self._close_sidebar()
             return True
         focused = self._focused_item()
         control = state & Gdk.ModifierType.CONTROL_MASK
@@ -876,33 +935,24 @@ class MainWindow(Adw.ApplicationWindow):
         else:
             self.app.extension.enable(enabled)
 
-    def _hide_toggled(self, button: Gtk.ToggleButton) -> None:
-        self.config["notes_hidden"] = button.get_active()
-
     def _show_hidden(self) -> None:
-        hidden = self.config["notes_hidden"]
-        self._hide_button.set_active(hidden)
-        self._hide_button.set_icon_name(
-            "view-conceal-symbolic" if hidden else "view-reveal-symbolic")
-        self._hide_button.set_tooltip_text(
-            _("Mostrar as notas") if hidden else _("Ocultar todas as notas"))
-        self._banner.set_revealed(hidden)
+        self._banner.set_revealed(self.notes_hidden)
 
-    def _show_layout(self) -> None:
-        grid = self.config["layout"] == "grid"
-        self._layout_button.set_icon_name("view-list-symbolic" if grid else "view-grid-symbolic")
-        self._layout_button.set_tooltip_text(_("Ver em lista") if grid else _("Ver em grade"))
+    def redraw(self) -> None:
+        """A atmosfera, o cursor ou a ligação com o Entrelinhas mudou."""
+        for item in self._store:
+            item.emit("changed")
 
     def _setting_changed(self, name: str) -> None:
         if name == "notes_hidden":
             self._show_hidden()
+            self._more.set_menu_model(self._more_menu())
             self._show_extension()
             for item in self._store:
                 item.emit("changed")
         elif name in ("default_mode", "onboarding_done"):
             self._show_extension()
         elif name == "layout":
-            self._show_layout()
             self.refresh()
         elif name == "sort":
             self.lookup_action("sort").set_state(GLib.Variant("s", self.config["sort"]))
@@ -918,6 +968,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.remember_size()
         for handler in self._handlers:
             self.notebook.disconnect(handler)
+        self.sender.close()
         self._stop_config()
         self._stop_shell()
         if self._refresh_source:

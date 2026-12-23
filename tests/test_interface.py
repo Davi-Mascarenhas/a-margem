@@ -33,6 +33,9 @@ class FakeApplication(Adw.Application):
         self.open_note = self.present_note = self.opened.append
         self.new_note = lambda kind=None: notebook.create(kind)
         self.open_preferences = lambda page="": None
+        self.can_send = True
+        self.sent = []
+        self.send_to_entrelinhas = lambda note_id, done: self.sent.append((note_id, done))
         self.watch_shell = lambda listener: lambda: None
 
 

@@ -63,7 +63,8 @@ class NoteTextView(Gtk.TextView):
 
 
 class TextEditor(Gtk.ScrolledWindow):
-    def __init__(self, changed: Callable[..., None], placeholder: str = ""):
+    def __init__(self, changed: Callable[..., None], placeholder: str = "",
+                 block_cursor: Callable[[Note], bool] = lambda _note: False):
         super().__init__(
             hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True,
             propagate_natural_height=False,
@@ -71,6 +72,7 @@ class TextEditor(Gtk.ScrolledWindow):
         self.view = NoteTextView(placeholder or _("Escreva algo…"))
         self.buffer = self.view.get_buffer()
         self._changed = changed
+        self._block_cursor = block_cursor
         self._handler = self.buffer.connect("changed", self._on_changed)
         self.set_child(self.view)
 
@@ -83,9 +85,7 @@ class TextEditor(Gtk.ScrolledWindow):
 
     def update(self, note: Note) -> None:
         self.view.set_justification(JUSTIFICATION[note.align])
-        self.view.set_block_cursor(
-            note.style == "terminal" and note.data.get("block_cursor", True)
-        )
+        self.view.set_block_cursor(self._block_cursor(note))
         if note.body == self.text:
             return
         cursor = self.buffer.get_property("cursor-position")
@@ -104,8 +104,8 @@ class TextEditor(Gtk.ScrolledWindow):
 class CodeEditor(TextEditor):
     """Texto monoespaçado com indentação e realce refeito em repouso."""
 
-    def __init__(self, changed: Callable[..., None]):
-        super().__init__(changed, _("Cole ou escreva código…"))
+    def __init__(self, changed: Callable[..., None], block_cursor: Callable[[Note], bool]):
+        super().__init__(changed, _("Cole ou escreva código…"), block_cursor)
         self.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         self.view.set_wrap_mode(Gtk.WrapMode.NONE)
         self.view.set_monospace(True)
@@ -207,10 +207,11 @@ class CodeEditor(TextEditor):
 class MarkdownEditor(Gtk.Stack):
     """Texto simples para escrever e, quando pedido, a leitura formatada."""
 
-    def __init__(self, changed: Callable[..., None], edit_requested: Callable[[], None]):
+    def __init__(self, changed: Callable[..., None], edit_requested: Callable[[], None],
+                 block_cursor: Callable[[Note], bool]):
         super().__init__(vexpand=True, transition_type=Gtk.StackTransitionType.CROSSFADE,
                          transition_duration=120)
-        self.editor = TextEditor(changed, _("Escreva em Markdown…"))
+        self.editor = TextEditor(changed, _("Escreva em Markdown…"), block_cursor)
         self._label = Gtk.Label(
             wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0, yalign=0, selectable=True,
             use_markup=True, valign=Gtk.Align.START,

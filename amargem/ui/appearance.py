@@ -6,7 +6,7 @@ from gi.repository import Gtk
 
 from .. import highlight
 from ..i18n import _
-from ..models import ALIGNMENTS, FONTS, MAX_FONT, MIN_FONT, MIN_OPACITY, STYLE_LABELS, STYLES, Note
+from ..models import ALIGNMENTS, FONTS, MAX_FONT, MIN_FONT, MIN_OPACITY, STYLE_LABELS, STYLES, Note, painted
 from ..palette import TERMINAL_FOREGROUND
 from .pickers import ColorPicker, choose_color
 
@@ -56,7 +56,7 @@ class AppearancePopover(Gtk.Popover):
         self._set_data = set_data
         self._loading = False
         self._note: Note | None = None
-        self._colors = ColorPicker(lambda color: update(color=color))
+        self._colors = ColorPicker(lambda color: update(**painted(self._note, color)))
         self._styles = Choice(
             [(style, {"label": STYLE_LABELS[style]}) for style in STYLES],
             lambda style: update(style=style),
@@ -138,7 +138,8 @@ class AppearancePopover(Gtk.Popover):
         self._note = note
         self._loading = True
         free, terminal = note.style == "free", note.style == "terminal"
-        self._colors.select(note.color)
+        # A atmosfera define a própria cor; escolher uma leva a nota ao estilo Papel.
+        self._colors.select("" if note.style == "atmosphere" else note.color)
         self._colors.set_visible(not free)
         self._colors.set_style(note.style)
         self._styles.select(note.style)
