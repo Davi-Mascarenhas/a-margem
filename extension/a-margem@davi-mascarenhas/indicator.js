@@ -11,9 +11,14 @@ export const Indicator = GObject.registerClass(
 class AMargemIndicator extends PanelMenu.Button {
     _init(assets, actions) {
         super._init(0.5, 'À Margem');
-        this.add_child(new St.Icon({
-            gicon: assetIcon(assets, 'a-margem-symbolic'), style_class: 'system-status-icon',
+        this.add_style_class_name('a-margem-panel-button');
+        // A caixa e as classes seguem os demais indicadores; sem elas, o tema soma 24 px vazios.
+        const box = new St.BoxLayout({style_class: 'panel-status-indicators-box'});
+        box.add_child(new St.Icon({
+            gicon: assetIcon(assets, 'a-margem-symbolic'),
+            style_class: 'system-status-icon a-margem-panel-icon',
         }));
+        this.add_child(box);
         this.menu.addAction('Nova nota', actions.newNote);
         this.menu.addAction('Nota com o texto copiado', actions.fromClipboard);
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
