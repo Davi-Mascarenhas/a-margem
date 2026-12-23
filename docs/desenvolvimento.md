@@ -74,8 +74,10 @@ Os testes de interface precisam de um monitor, mas não abrem janelas. A extens�
 ## Direção artística
 
 - A mesma identidade do Entrelinhas: seis atmosferas, com as cores de lá em `atmosphere.py`. Nada de cor fixa na interface; use as variáveis de `ui/looks.py`.
-- A tela inicial é o mural. Pesquisa, filtros, etiquetas e configurações ficam na barra lateral, fechada por padrão, que desliza por cima sem mover as notas.
-- A barra de título leva só o nome e os controles da janela. Os botões do mural ficam na faixa abaixo dela, e as configurações são a mesma caixa do Entrelinhas: fixa sobre a janela desfocada, com as medidas de lá em `ui/style.css` e as peças em `ui/setting_rows.py`.
+- A tela inicial é o mural. Pesquisa, filtros, etiquetas e configurações ficam na barra lateral, fechada por padrão, que desliza por cima sem mover as notas e vai do topo ao rodapé da janela.
+- A barra de título leva só o nome e os controles da janela, na posição que o GNOME definir. Os botões do mural ficam na faixa abaixo dela; com a barra lateral aberta, o botão de recolher passa para o cabeçalho dela, e o foco do teclado vai junto.
+- As configurações são a mesma caixa do Entrelinhas: fixa sobre a janela desfocada, sem animação ao abrir ou fechar, com as medidas de lá em `ui/style.css` e as peças em `ui/setting_rows.py`.
+- O arco-íris no canto do mural é só do tema Pride (`ui/pride.py`). Fica atrás das notas, não recebe cliques e quase some quando uma nota ocupa o canto.
 - Notas novas usam o estilo Atmosfera. Uma nota existente só muda de aparência a pedido do usuário.
 - Títulos e frases de abertura com serifa; o resto com a fonte do sistema.
 - Botão de envio: só a seta em repouso; nome e cor de destaque no ponteiro e no foco de teclado. Sucesso só depois de confirmado.
