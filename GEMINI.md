@@ -28,6 +28,7 @@ janelas GTK (amargem/ui) ──────────────────�
 - `notebook.py` é o único ponto de escrita. Interface e D-Bus passam por ele e reagem aos seus sinais.
 - `edit()` agenda a gravação da digitação (400 ms); `update()` grava na hora.
 - A extensão desenha e recebe eventos, sem acessar o banco. Ela se registra com `RegisterShell`; se sumir, o aplicativo abre as notas em janelas.
+- O indicador acompanha o processo: some quando o aplicativo é encerrado e volta quando ele inicia.
 - `palette.appearance()` calcula as cores usadas nos dois lados.
 
 ## Estrutura
