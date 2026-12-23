@@ -1,12 +1,13 @@
 """Decisão de quando recorrer às janelas, sem registrar o aplicativo no D-Bus."""
 
+import sqlite3
 from types import SimpleNamespace
 from unittest import mock
 
 import base  # noqa: F401  Precisa vir antes do GTK.
 from test_notebook import NotebookTestCase
 
-from amargem import app
+from amargem import app, autostart
 
 
 class FakeWindow:
@@ -83,3 +84,39 @@ class FallbackTest(NotebookTestCase):
         self.notebook.config["notes_hidden"] = True
         self.app.sync_windows(hiding=True)
         self.assertEqual(self.app.note_windows, {})
+
+
+class QuitTest(NotebookTestCase):
+    def setUp(self):
+        super().setUp()
+        self.app = app.Application()
+        self.app.notebook = self.notebook
+        self.app.quit = mock.Mock()
+
+    def test_everything_returns_after_quitting(self):
+        autostart.set_enabled(True)
+        entry = autostart.paths.autostart_path().read_bytes()
+        notes = [self.notebook.create(display_mode=mode) for mode in ("desktop", "floating", "above")]
+        self.notebook.edit(notes[0].id, body="digitado agora")
+        self.app.central = mock.Mock()
+        self.app.quit_safely()
+        self.app.quit.assert_called_once_with()
+        self.app.central.remember_size.assert_called_once_with()
+
+        reopened = self.reopen()
+        self.assertEqual({note.id for note in reopened.visible()}, {note.id for note in notes})
+        self.assertEqual(reopened.get(notes[0].id).body, "digitado agora")
+        self.assertFalse(reopened.config["notes_hidden"])
+        self.assertEqual(autostart.paths.autostart_path().read_bytes(), entry)
+
+    def test_unsaved_text_keeps_the_application_open(self):
+        note = self.notebook.create()
+        self.notebook.edit(note.id, body="importante")
+        self.app.central = mock.Mock()
+        self.app.open_central = mock.Mock()
+        with mock.patch.object(
+            self.notebook.storage, "update", side_effect=sqlite3.OperationalError("disk full")
+        ), self.assertLogs("amargem"):
+            self.app.quit_safely()
+        self.app.quit.assert_not_called()
+        self.app.central.warn_unsaved.assert_called_once_with()

@@ -26,6 +26,7 @@ class ServiceTest(NotebookTestCase):
             open_note=self.opened.append,
             list_windows=lambda: self.windows,
             shell_changed=self.shell_states.append,
+            quit_app=lambda: self.opened.append("quit"),
         )
         socket = Path(tempfile.mkdtemp(dir=self.root)) / "bus"
         self.server = Gio.DBusServer.new_sync(
@@ -129,6 +130,13 @@ class ServiceTest(NotebookTestCase):
         self.call("OpenCentral")
         self.call("OpenNote", "(s)", note_id)
         self.assertEqual(self.opened, ["central", note_id])
+
+    def test_quit_answers_before_leaving(self):
+        with mock.patch("amargem.service.GLib.idle_add") as later:
+            self.assertEqual(self.call("Quit"), ())
+        self.assertEqual(self.opened, [])
+        self.assertEqual(later.call_args.args[0](), GLib.SOURCE_REMOVE)
+        self.assertEqual(self.opened, ["quit"])
 
     def test_errors_do_not_leak_content_or_change_notes(self):
         note = self.notebook.create(title="segredo")

@@ -61,5 +61,6 @@ class ExtensionTest(unittest.TestCase):
         offered = set(re.findall(r'(?:method|signal) name="(\w+)"', service.INTROSPECTION))
         used = set()
         for module in EXTENSION.glob("*.js"):
-            used |= set(re.findall(r"(?:client|_client)\.call\('(\w+)'", module.read_text()))
+            used |= set(re.findall(r"(?:\.call|\.send|_ask|_send)\(\s*'(\w+)'", module.read_text()))
+        self.assertLessEqual({"Quit", "UpdateNote", "OpenCentral", "TrashNote"}, used)
         self.assertLessEqual(used, offered)
