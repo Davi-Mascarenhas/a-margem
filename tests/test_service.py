@@ -6,7 +6,7 @@ from unittest import mock
 
 from gi.repository import Gio, GLib
 
-from amargem import highlight, shell
+from amargem import atmosphere, highlight, shell
 from amargem.models import KINDS, new_item
 from amargem.service import ERROR, INTERFACE, OBJECT_PATH, Service, payload
 
@@ -28,7 +28,10 @@ class ServiceTest(NotebookTestCase):
             list_windows=lambda: self.windows,
             shell_changed=self.shell_states.append,
             quit_app=lambda: self.opened.append("quit"),
+            can_send=lambda: True,
+            send_note=lambda note_id, done: self.sent.append((note_id, done)),
         )
+        self.sent = []
         socket = Path(tempfile.mkdtemp(dir=self.root)) / "bus"
         self.server = Gio.DBusServer.new_sync(
             f"unix:path={socket}", Gio.DBusServerFlags.NONE, Gio.dbus_generate_guid(), None, None
@@ -101,6 +104,47 @@ class ServiceTest(NotebookTestCase):
         )
         self.wait(lambda: len(self.signals) >= 4)
         self.assertEqual({name for name, _values in self.signals}, {"NoteUpdated"})
+
+    def test_external_text_respects_the_limit(self):
+        (note_id,) = self.call("CreateNoteFromExternal", "(sss)", "a" * 1200, "T", "Entrelinhas")
+        self.assertEqual(self.notebook.get(note_id).body, "a" * 1200)
+        with self.assertRaises(GLib.Error) as refused:
+            self.call("CreateNoteFromExternal", "(sss)", "a" * 1201, "T", "Entrelinhas")
+        self.assertEqual(Gio.DBusError.get_remote_error(refused.exception), f"{ERROR}.TooLong")
+        self.assertIn("1.201", refused.exception.message)
+        self.assertEqual(len(self.notebook.query()), 1)
+
+    def test_sending_answers_only_when_it_finishes(self):
+        note = self.notebook.create(body="ideia")
+        answers = []
+        self.client.call(
+            None, OBJECT_PATH, INTERFACE, "SendToEntrelinhas", GLib.Variant("(s)", (note.id,)),
+            None, Gio.DBusCallFlags.NONE, 3000, None, lambda _c, result: answers.append(result))
+        self.wait(lambda: self.sent)
+        self.call("GetSettings")
+        self.assertEqual(answers, [])
+        self.assertEqual(self.sent[0][0], note.id)
+        self.sent[0][1]("opened")
+        self.wait(lambda: answers)
+        self.assertEqual(self.client.call_finish(answers[0]).unpack(), ("opened",))
+        with self.assertRaises(GLib.Error):
+            self.call("SendToEntrelinhas", "(s)", "inexistente")
+
+    def test_atmosphere_reaches_the_notes_that_follow_it(self):
+        self.register()
+        following = self.notebook.create(style="atmosphere")
+        self.notebook.create(style="paper")
+        self.wait(lambda: len(self.signals) == 2)
+        self.signals.clear()
+        self.addCleanup(atmosphere.set_current, "light")
+        atmosphere.set_current("sepia")
+        self.service.atmosphere_changed()
+        self.wait(lambda: len(self.signals) == 2)
+        settings = json.loads(self.signals[0][1][0])
+        self.assertEqual((settings["accent"], settings["can_send"]), ("#BE9A69", True))
+        name, (note_id, text) = self.signals[1]
+        self.assertEqual((name, note_id), ("NoteUpdated", following.id))
+        self.assertEqual(json.loads(text)["look"]["background"], "#332E27")
 
     def test_checklist_reminder_trash_and_undo(self):
         note = self.notebook.create("checklist", data={"items": [new_item("a")]})

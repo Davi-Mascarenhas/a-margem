@@ -9,7 +9,8 @@ from gi.repository import Gio, GLib
 
 from . import highlight, images
 from .content import display_title, format_datetime, markdown_markup
-from .models import KIND_LABELS, Note
+from .atmosphere import current
+from .models import KIND_LABELS, Note, TextTooLongError
 from .notebook import Notebook
 from .palette import appearance, luminance
 from .reminders import parse
@@ -52,6 +53,9 @@ INTROSPECTION = f"""
       <arg name="text" type="s" direction="in"/><arg name="title" type="s" direction="in"/>
       <arg name="source" type="s" direction="in"/><arg name="id" type="s" direction="out"/>
     </method>
+    <method name="SendToEntrelinhas">
+      <arg name="id" type="s" direction="in"/><arg name="outcome" type="s" direction="out"/>
+    </method>
     <method name="GetSettings"><arg name="settings" type="s" direction="out"/></method>
     <method name="ListWindows"><arg name="windows" type="s" direction="out"/></method>
     <method name="RegisterShell"><arg name="info" type="s" direction="in"/></method>
@@ -68,10 +72,14 @@ INTROSPECTION = f"""
 
 SHELL_SETTINGS = (
     "animations", "blur", "snap_to_grid", "snap_to_notes", "grid_size", "default_monitor",
-    "new_note_workspace", "notes_hidden",
+    "new_note_workspace", "notes_hidden", "cursor",
 )
 # Vincular arquivos exige uma escolha explícita na interface do aplicativo.
 PROTECTED = {"id", "linked_path", "created_at", "updated_at", "is_deleted", "deleted_at"}
+
+
+# Respondem quando o trabalho termina, e não ao fim da chamada.
+DEFERRED = {"SendToEntrelinhas"}
 
 
 def _dump(value: Any) -> str:
@@ -106,6 +114,8 @@ class Service:
         list_windows: Callable[[], dict[str, Any]],
         shell_changed: Callable[[bool], None],
         quit_app: Callable[[], None],
+        can_send: Callable[[], bool] = lambda: False,
+        send_note: Callable[[str, Callable[[str], None]], None] = lambda _id, done: done("failed"),
     ):
         self.notebook = notebook
         self.open_central = open_central
@@ -113,6 +123,8 @@ class Service:
         self.list_windows = list_windows
         self.shell_changed = shell_changed
         self.quit_app = quit_app
+        self.can_send = can_send
+        self.send_note = send_note
         self.connection: Gio.DBusConnection | None = None
         self.shell_sender = ""
         self.shell_info: dict[str, Any] = {}
@@ -170,7 +182,17 @@ class Service:
         if name == "notes_hidden":
             self.signal("VisibilityChanged", "(b)", not self.notebook.config[name])
         if name in SHELL_SETTINGS:
-            self.signal("SettingsChanged", "(s)", self._settings())
+            self.settings_changed()
+
+    def settings_changed(self) -> None:
+        self.signal("SettingsChanged", "(s)", self._settings())
+
+    def atmosphere_changed(self) -> None:
+        """As cores vão junto de cada nota; só as da Atmosfera mudam com ela."""
+        self.settings_changed()
+        for note in self.notebook.visible():
+            if note.style == "atmosphere":
+                self._note_changed(self.notebook, note.id)
 
     def windows_changed(self) -> None:
         self.signal("WindowsChanged", "(s)", _dump(self.list_windows()))
@@ -179,7 +201,11 @@ class Service:
         self.signal("NoteFocused", "(s)", note_id)
 
     def _settings(self) -> str:
-        return _dump({name: self.notebook.config[name] for name in SHELL_SETTINGS})
+        look = current()
+        return _dump({
+            **{name: self.notebook.config[name] for name in SHELL_SETTINGS},
+            "can_send": self.can_send(), "accent": look.accent, "accent_text": look.accent_text,
+        })
 
     # Métodos
 
@@ -188,6 +214,9 @@ class Service:
     ) -> None:
         try:
             handler = getattr(self, f"_do_{method}")
+            if method in DEFERRED:
+                handler(*parameters.unpack(), invocation)
+                return
             result = (
                 handler(sender, *parameters.unpack())
                 if method == "RegisterShell"
@@ -195,6 +224,8 @@ class Service:
             )
         except NoteNotFoundError:
             invocation.return_dbus_error(f"{ERROR}.NotFound", "Nota não encontrada.")
+        except TextTooLongError as error:
+            invocation.return_dbus_error(f"{ERROR}.TooLong", str(error))
         except (ValueError, TypeError, KeyError, StopIteration) as error:
             invocation.return_dbus_error(f"{ERROR}.Invalid", f"Pedido inválido: {type(error).__name__}")
         except Exception:
@@ -290,10 +321,12 @@ class Service:
         return self._created(self.notebook.create_from_text(text))
 
     def _do_CreateNoteFromExternal(self, text: str, title: str, source: str) -> GLib.Variant:
-        if not text.strip():
-            raise ValueError("texto vazio")
-        tags = [source] if source.strip() else []
-        return self._created(self.notebook.create_from_text(text, title.strip()[:200], tags=tags))
+        return self._created(self.notebook.receive(text, title, source))
+
+    def _do_SendToEntrelinhas(self, note_id: str, invocation: Gio.DBusMethodInvocation) -> None:
+        self.notebook.get(note_id)  # Recusa notas inexistentes.
+        self.send_note(note_id, lambda outcome: invocation.return_value(
+            GLib.Variant("(s)", (outcome,))))
 
     def _do_GetSettings(self) -> GLib.Variant:
         return GLib.Variant("(s)", (self._settings(),))

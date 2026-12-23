@@ -1,9 +1,12 @@
 """Aplicação: ciclo de vida, linha de comando, janelas e notificações."""
 
 import logging
+import os
 import signal
 import sqlite3
+import subprocess
 import sys
+import time
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -15,26 +18,31 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from . import APP_ID, APP_NAME, __version__, paths, reminders
+from . import APP_ID, APP_NAME, __version__, atmosphere, entrelinhas, paths, reminders
 from .config import Config
 from .content import display_title, format_datetime, plain_text
 from .i18n import _
 from .migrations import NewerSchemaError
-from .models import Note
+from .models import Note, TextTooLongError, clean_received
 from .notebook import Notebook
 from .service import Service
 from .shell import ExtensionManager, ScreenLock
 from .storage import Storage
+from .sync import Sync
 
 log = logging.getLogger(__name__)
 FALLBACK_DELAY = 2500
+START_TIMEOUT = 15
+# Códigos de saída de --from-entrelinhas e --import-stdin; fazem parte do contrato.
+EXIT_FAILED, EXIT_INVALID_TEXT, EXIT_TOO_LONG = 1, 2, 3
 
 OPTIONS = (
     ("background", "b", GLib.OptionArg.NONE, _("Inicia sem abrir a central"), None),
     ("new", "n", GLib.OptionArg.NONE, _("Cria uma nota"), None),
     ("import-stdin", "", GLib.OptionArg.NONE, _("Cria uma nota com o texto da entrada padrão"), None),
-    ("from-entrelinhas", "", GLib.OptionArg.STRING, _("Cria uma nota com um trecho do Entrelinhas"),
-     _("TEXTO")),
+    ("from-entrelinhas", "", GLib.OptionArg.STRING,
+     _("Cria uma nota com um trecho do Entrelinhas; “-” lê a entrada padrão"), _("TEXTO")),
+    ("format", "", GLib.OptionArg.STRING, _("Formato do trecho: txt ou md"), _("FORMATO")),
     ("title", "", GLib.OptionArg.STRING, _("Título da nota criada"), _("TÍTULO")),
     ("toggle", "", GLib.OptionArg.NONE, _("Mostra ou oculta todas as notas"), None),
     ("quit", "q", GLib.OptionArg.NONE, _("Encerra o aplicativo em execução"), None),
@@ -50,6 +58,9 @@ class Application(Adw.Application):
         )
         self.notebook: Notebook | None = None
         self.service: Service | None = None
+        self.sync: Sync | None = None
+        self.companion: entrelinhas.Installation | None = None
+        self._deliveries: dict[str, list[Callable[[str], None]]] = {}
         self.extension: ExtensionManager | None = None
         self.central: Any = None
         self.note_windows: dict[str, Any] = {}
@@ -80,14 +91,61 @@ class Application(Adw.Application):
         if options.contains("version"):
             print(f"{APP_NAME} {__version__}")
             return 0
-        if options.contains("import-stdin"):
-            # Lido aqui porque a entrada padrão pertence a este processo, não à instância aberta.
-            text = sys.stdin.buffer.read().decode("utf-8", "replace")
-            if not text.strip():
-                print(_("Nenhum texto recebido."), file=sys.stderr)
-                return 1
-            options.insert_value("text", GLib.Variant("s", text.replace("\0", "")))
+        excerpt = options.lookup_value("from-entrelinhas", GLib.VariantType("s"))
+        if excerpt is None and not options.contains("import-stdin"):
+            return -1
+        try:
+            if excerpt is None:
+                # Lido aqui: a entrada padrão pertence a este processo, não à instância aberta.
+                text = sys.stdin.buffer.read().decode("utf-8", "replace").replace("\0", "")
+                if not text.strip():
+                    raise ValueError(_("Nenhum texto recebido."))
+                options.insert_value("text", GLib.Variant("s", text))
+            else:
+                text = excerpt.get_string()
+                if text == "-":
+                    text = sys.stdin.buffer.read().decode("utf-8")
+                options.insert_value("from-entrelinhas", GLib.Variant("s", clean_received(text)))
+                kind = options.lookup_value("format", GLib.VariantType("s"))
+                if kind and kind.get_string() not in ("txt", "md"):
+                    raise ValueError(_("O formato deve ser txt ou md."))
+        except ValueError as error:
+            message = _("O texto não está em UTF-8.") if isinstance(error, UnicodeDecodeError) \
+                else str(error)
+            print(message, file=sys.stderr)
+            return EXIT_TOO_LONG if isinstance(error, TextTooLongError) else EXIT_INVALID_TEXT
+        if not self._ensure_running():
+            print(_("Não foi possível iniciar o À Margem."), file=sys.stderr)
+            return EXIT_FAILED
         return -1
+
+    @staticmethod
+    def _ensure_running() -> bool:
+        """Inicia o serviço à parte: este processo só entrega o texto e devolve o resultado."""
+        try:
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        except GLib.Error:
+            return False
+
+        def running() -> bool:
+            return bus.call_sync(
+                "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                "NameHasOwner", GLib.Variant("(s)", (APP_ID,)), None, Gio.DBusCallFlags.NONE,
+                -1, None).unpack()[0]
+
+        if running():
+            return True
+        program = sys.argv[:1] if os.path.basename(sys.argv[0]) != "__main__.py" \
+            else ["-m", __package__]
+        subprocess.Popen(
+            [sys.executable, *program, "--background"], start_new_session=True,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        deadline = time.monotonic() + START_TIMEOUT
+        while time.monotonic() < deadline:
+            if running():
+                return True
+            time.sleep(0.05)
+        return False
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
@@ -112,6 +170,8 @@ class Application(Adw.Application):
             list_windows=self._describe_windows,
             shell_changed=self._shell_changed,
             quit_app=self.quit_safely,
+            can_send=lambda: self.can_send,
+            send_note=self.send_to_entrelinhas,
         )
         if self.get_dbus_connection():
             self.service.export(self.get_dbus_connection())
@@ -119,8 +179,14 @@ class Application(Adw.Application):
         self.lock = ScreenLock(self.get_dbus_connection(), self._lock_changed)
         self._add_actions()
         self._add_icons()
+        style = self.get_style_manager()
+        self.sync = Sync(self.config, style.get_dark)
         self._apply_theme()
+        style.connect("notify::dark", lambda *_args: self._system_theme_changed())
         self.config.connect(self._setting_changed)
+        self.companion = entrelinhas.detect()
+        self.sync.connect(self._companion_changed)
+        self.sync.start(watch=self.companion is not None)
         self.notebook.connect("note-added", self._note_changed)
         self.notebook.connect("note-updated", self._note_changed)
         self.notebook.connect("note-removed", lambda _n, note_id: self._close_window(note_id))
@@ -151,6 +217,8 @@ class Application(Adw.Application):
     def do_shutdown(self) -> None:
         if self.service:
             self.service.close()
+        if self.sync:
+            self.sync.close()
         if self.notebook:
             self.notebook.close()
         Adw.Application.do_shutdown(self)
@@ -192,18 +260,32 @@ class Application(Adw.Application):
         elif options.get("toggle"):
             self.config["notes_hidden"] = not self.config["notes_hidden"]
         elif options.get("text") or options.get("from-entrelinhas"):
-            excerpt = options.get("from-entrelinhas")
-            note = self.notebook.create_from_text(
-                excerpt or options["text"], options.get("title", ""),
-                tags=["Entrelinhas"] if excerpt else [],
-            )
-            self.present_note(note.id)
+            return self._receive(command, options)
         elif options.get("new"):
             self.new_note(title=options.get("title", ""))
         elif files:
             self.open_linked([Path(file.get_path()) for file in files if file.get_path()])
         elif not options.get("background"):
             self.open_central()
+        return 0
+
+    def _receive(self, command: Gio.ApplicationCommandLine, options: dict[str, Any]) -> int:
+        excerpt, title = options.get("from-entrelinhas"), options.get("title", "")
+        try:
+            if excerpt:
+                note = self.notebook.receive(
+                    excerpt, title, "Entrelinhas",
+                    "markdown" if options.get("format") == "md" else "text")
+            else:
+                note = self.notebook.create_from_text(options["text"], title)
+        except ValueError as error:
+            command.printerr_literal(f"{error}\n")
+            return EXIT_TOO_LONG if isinstance(error, TextTooLongError) else EXIT_INVALID_TEXT
+        except (OSError, sqlite3.Error) as error:
+            log.error("Falha ao guardar um texto recebido: %s", type(error).__name__)
+            command.printerr_literal(_("Não foi possível guardar a nota.") + "\n")
+            return EXIT_FAILED
+        self.present_note(note.id)
         return 0
 
     def open_linked(self, paths: list[Path]) -> None:
@@ -275,9 +357,50 @@ class Application(Adw.Application):
         else:
             self.open_note(note_id)
 
+    # Entrelinhas
+
+    @property
+    def can_send(self) -> bool:
+        """Sem a sincronização ligada ou sem o Entrelinhas, o botão de envio não aparece."""
+        return bool(self.companion and self.sync and self.sync.enabled)
+
+    def refresh_companion(self) -> None:
+        """O Entrelinhas pode ser instalado ou removido com o À Margem aberto."""
+        before = self.companion
+        self.companion = entrelinhas.detect()
+        if self.companion:
+            self.sync.watch()
+        if before != self.companion:
+            self._companion_changed()
+
+    def _companion_changed(self) -> None:
+        self.service.settings_changed()
+        self._redraw()
+
+    def send_to_entrelinhas(self, note_id: str, finished: Callable[[str], None]) -> None:
+        """Leva uma cópia da nota; `finished` recebe o resultado de `entrelinhas.Delivery`."""
+        if note_id in self._deliveries:  # Um segundo clique espera o mesmo envio.
+            self._deliveries[note_id].append(finished)
+            return
+        self.notebook.flush()
+        try:
+            path = entrelinhas.handoff_document(self.notebook.get(note_id))
+        except (OSError, ValueError) as error:
+            log.warning("Não foi possível preparar um documento: %s", type(error).__name__)
+            finished("failed")
+            return
+        self._deliveries[note_id] = [finished]
+        entrelinhas.Delivery(
+            path, lambda outcome: self._delivered(note_id, outcome), self.companion)
+
+    def _delivered(self, note_id: str, outcome: str) -> None:
+        for finished in self._deliveries.pop(note_id):
+            finished(outcome)
+
     # Janelas
 
     def open_central(self) -> None:
+        self.refresh_companion()
         if self.central is None:
             from .ui.main_window import MainWindow
 
@@ -399,6 +522,8 @@ class Application(Adw.Application):
     def _setting_changed(self, name: str) -> None:
         if name == "theme":
             self._apply_theme()
+        elif name == "cursor":
+            self._redraw()
         elif name == "notes_hidden":
             self.sync_windows(hiding=self.config["notes_hidden"])
 
@@ -408,12 +533,30 @@ class Application(Adw.Application):
             theme.add_search_path(str(directory))
 
     def _apply_theme(self) -> None:
-        schemes = {
-            "light": Adw.ColorScheme.FORCE_LIGHT,
-            "dark": Adw.ColorScheme.FORCE_DARK,
-            "system": Adw.ColorScheme.DEFAULT,
-        }
-        self.get_style_manager().set_color_scheme(schemes[self.config["theme"]])
+        style, theme = self.get_style_manager(), self.config["theme"]
+        if theme == atmosphere.SYSTEM:
+            style.set_color_scheme(Adw.ColorScheme.DEFAULT)
+        else:
+            style.set_color_scheme(
+                Adw.ColorScheme.FORCE_DARK if atmosphere.ATMOSPHERES[theme].dark
+                else Adw.ColorScheme.FORCE_LIGHT)
+        if atmosphere.set_current(atmosphere.resolve(theme, style.get_dark())):
+            self.service.atmosphere_changed()
+            self._redraw()
+
+    def _system_theme_changed(self) -> None:
+        if self.config["theme"] == atmosphere.SYSTEM:
+            self._apply_theme()
+            self.sync.system_changed()
+
+    def _redraw(self) -> None:
+        from .ui.looks import refresh_looks
+
+        refresh_looks()
+        for window in self.note_windows.values():
+            window.show_note()
+        if self.central:
+            self.central.redraw()
 
     def _shell_changed(self, active: bool) -> None:
         if active and self._fallback_source:
