@@ -28,7 +28,7 @@ Requisitos: Python 3.12, GTK 4.16, Libadwaita 1.7 e PyGObject. A extensão foi v
 Baixe o pacote em [Releases](https://github.com/Davi-Mascarenhas/a-margem/releases) e instale:
 
 ```sh
-sudo apt install ./a-margem_0.2.2_all.deb
+sudo apt install ./a-margem_0.2.3_all.deb
 ```
 
 Ou, a partir do repositório, instale só para o seu usuário, sem `sudo`:

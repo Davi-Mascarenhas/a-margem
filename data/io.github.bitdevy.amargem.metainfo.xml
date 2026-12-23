@@ -25,6 +25,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.3" date="2026-12-23">
+      <description>
+        <p>Barra lateral do topo ao rodapé, arco-íris do tema Pride no canto do mural e configurações sem animação.</p>
+      </description>
+    </release>
     <release version="0.2.2" date="2026-12-23">
       <description>
         <p>Configurações na mesma caixa do Entrelinhas, fixa sobre a janela principal.</p>

@@ -2,6 +2,13 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## 0.2.3 - 2026-12-23
+
+- Barra lateral do topo ao rodapé da janela, com o botão de recolher no próprio cabeçalho. Pesquisa em toda a largura, filtro e menu ao lado de "Notas", e ícones e textos na mesma linha.
+- Barra de título e controles da janela mais próximos do Entrelinhas.
+- Tema Pride com o arco-íris no canto do mural e uma linha de cores na atmosfera e no item selecionados.
+- Configurações abrem e fecham na hora, sem animação.
+
 ## 0.2.2 - 2026-12-23
 
 - Configurações na mesma caixa do Entrelinhas: fixa sobre a janela, com o fundo escurecido e desfocado, sombra, categorias ao lado, listas e botões em caixas e réguas para tamanho e opacidade. Fecha com Esc, Ctrl+W ou um clique fora.
