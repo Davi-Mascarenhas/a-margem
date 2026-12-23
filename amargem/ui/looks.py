@@ -5,7 +5,7 @@ from importlib import resources
 
 from gi.repository import Gdk, Gtk
 
-from ..atmosphere import SPECTRUM, Atmosphere, current
+from ..atmosphere import Atmosphere, current, spectrum_bands
 from ..models import STYLES, Note
 from ..palette import appearance, rgba
 
@@ -48,7 +48,7 @@ def atmosphere_css(look: Atmosphere) -> str:
         "am-lift": look.lift,
         "am-mural": look.mural,
         "am-rule": look.border if look.name == "pride" else "transparent",
-        "am-spectrum": ", ".join(SPECTRUM) if look.name == "pride" else "transparent, transparent",
+        "am-spectrum": spectrum_bands() if look.name == "pride" else "transparent, transparent",
     }
     return ":root { " + " ".join(f"--{key}: {value};" for key, value in variables.items()) + " }"
 

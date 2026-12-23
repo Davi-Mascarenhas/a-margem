@@ -462,6 +462,21 @@ class CentralTest(InterfaceTestCase):
         self.assertFalse(row.switch.get_active())
         self.assertEqual(warned, [])
 
+    def test_rainbow_corner_belongs_to_pride_and_ignores_clicks(self):
+        from amargem import atmosphere
+        from amargem.ui.pride import ARC, SIZE, PrideCorner
+
+        self.addCleanup(atmosphere.set_current, atmosphere.current().name)
+        self.assertEqual({len(row) for row in ARC}, {len(ARC)})
+        corner = PrideCorner(Gtk.Box())
+        self.assertFalse(corner.get_can_target())
+        for name in atmosphere.ATMOSPHERES:
+            atmosphere.set_current(name)
+            snapshot = Gtk.Snapshot()
+            corner.do_snapshot(snapshot)
+            self.assertEqual(snapshot.to_node() is not None, name == "pride", name)
+        self.assertEqual(corner.measure(Gtk.Orientation.HORIZONTAL, -1)[0], SIZE)
+
     def test_preferences_give_animations_back(self):
         settings = Gtk.Settings.get_default()
         before = settings.get_property("gtk-enable-animations")

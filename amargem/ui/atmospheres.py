@@ -2,7 +2,7 @@
 
 from gi.repository import Gdk, Gtk
 
-from ..atmosphere import ATMOSPHERES, SPECTRUM, SYSTEM, resolve
+from ..atmosphere import ATMOSPHERES, SYSTEM, resolve, spectrum_bands
 from ..config import Config
 from ..i18n import _
 
@@ -14,12 +14,15 @@ def _preview_classes() -> None:
     if _previews is None:
         rules = []
         for look in ATMOSPHERES.values():
-            caret = f"linear-gradient({', '.join(SPECTRUM)})" if look.name == "pride" \
-                else f"linear-gradient({look.accent}, {look.accent})"
+            # A Pride leva a mesma linha em arco-íris da prévia do Entrelinhas.
+            line = f"linear-gradient(90deg, {spectrum_bands()})" if look.name == "pride" else "none"
             rules.append(
-                f".atmosphere-{look.name} {{ background: {look.bg}; border-color: {look.border}; }}"
+                f".atmosphere-{look.name} {{ background: {look.bg}; border-color: {look.border};"
+                f" background-image: {line}; background-size: 36px 2px;"
+                " background-position: calc(100% - 8px) calc(100% - 6px);"
+                " background-repeat: no-repeat; }"
                 f" .atmosphere-{look.name} .line {{ background: {look.text}; }}"
-                f" .atmosphere-{look.name} .caret {{ background-image: {caret}; }}")
+                f" .atmosphere-{look.name} .caret {{ background-color: {look.accent}; }}")
         _previews = Gtk.CssProvider()
         _previews.load_from_string("\n".join(rules))
         Gtk.StyleContext.add_provider_for_display(

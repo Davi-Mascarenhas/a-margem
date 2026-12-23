@@ -15,6 +15,7 @@ from . import dialogs
 from .cards import NoteCard, NoteItem, NoteRow
 from .looks import look_sheet
 from .pickers import ColorPicker
+from .pride import PrideCorner
 from .send_button import Sender
 
 if TYPE_CHECKING:
@@ -275,17 +276,20 @@ class MainWindow(Adw.ApplicationWindow):
         for name, view in (("grid", self._grid), ("list", self._list)):
             view.set_single_click_activate(True)
             view.connect("activate", lambda _v, position: self._activated(position))
-            self._stack.add_named(Gtk.ScrolledWindow(
-                child=view, hscrollbar_policy=Gtk.PolicyType.NEVER), name)
+            scroller = Gtk.ScrolledWindow(child=view, hscrollbar_policy=Gtk.PolicyType.NEVER)
+            for signal in ("changed", "value-changed"):
+                scroller.get_vadjustment().connect(signal, lambda _a: self._corner.queue_check())
+            self._stack.add_named(scroller, name)
         self._stack.add_named(self._empty, "empty")
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         for widget in (self._banner, self._extension_banner, self._stack):
             box.append(widget)
-        # O detalhe em arco-íris da Pride; nas outras atmosferas, é invisível.
-        view = Gtk.Overlay(child=box)
-        view.add_overlay(Gtk.Box(css_classes=["spectrum"], halign=Gtk.Align.END,
-                                 valign=Gtk.Align.END, can_target=False))
+        # O arco-íris fica embaixo de tudo, para nunca cobrir uma nota.
+        self._corner = PrideCorner(self._stack)
+        view = Gtk.Overlay(child=self._corner)
+        view.add_overlay(box)
+        view.set_measure_overlay(box, True)
 
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self._on_key)
@@ -695,6 +699,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._can_empty = self._section == "trash" and count > 0
         self._fit_tools()
         self._stack.set_visible_child_name(self.config["layout"] if count else "empty")
+        self._corner.queue_check()
         active = bool(self._kind or self._color)
         (self._filter.add_css_class if active else self._filter.remove_css_class)("filter-active")
         if count:
@@ -1018,6 +1023,7 @@ class MainWindow(Adw.ApplicationWindow):
             dialog.close()
             return True
         self._closed = True
+        self._corner.stop()
         self.remember_size()
         for handler in self._handlers:
             self.notebook.disconnect(handler)

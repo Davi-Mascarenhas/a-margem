@@ -93,6 +93,13 @@ THEMES = (SYSTEM, *ATMOSPHERES)
 _current = ATMOSPHERES["light"]
 
 
+def spectrum_bands() -> str:
+    """Faixas nítidas, como no Entrelinhas, e não um degradê entre as cores."""
+    step = 100 / len(SPECTRUM)
+    return ", ".join(f"{color} {index * step:.2f}% {(index + 1) * step:.2f}%"
+                     for index, color in enumerate(SPECTRUM))
+
+
 def resolve(theme: str, system_dark: bool) -> str:
     """Nome da atmosfera de um tema; “system” acompanha a preferência do GNOME."""
     if theme == SYSTEM:
