@@ -89,9 +89,10 @@ class ColorPicker(Gtk.Box):
 
     def set_style(self, style: str) -> None:
         """Desliga as cores que o estilo não usa, para nenhuma parecer sem efeito."""
+        colored = style not in ("free", "atmosphere")
         for code, button in self._buttons.items():
-            button.set_sensitive(style != "free" and (style != "terminal" or is_dark(code)))
-        self._custom.set_sensitive(style != "free")
+            button.set_sensitive(colored and (style != "terminal" or is_dark(code)))
+        self._custom.set_sensitive(colored)
 
 
 class DateTimePicker(Gtk.Box):

@@ -60,8 +60,40 @@ window.note entry.plain, window.note entry.plain:focus-within {
 /* Misturado à cor do texto para aparecer também no tema escuro. */
 .swatch:checked, .swatch.selected { outline: 2px solid color-mix(in srgb, var(--accent-color), currentColor 45%); outline-offset: 2px; }
 
+/* Atmosferas */
+flowboxchild { padding: 0; }
+.atmosphere-card { padding: 7px 7px 6px 7px; border-radius: 10px; font-weight: 500; font-size: 13px; background: var(--am-surface); border: 1px solid var(--am-border); box-shadow: none; }
+.atmosphere-card:hover { border-color: var(--am-muted); }
+.atmosphere-card:checked { background-color: var(--am-soft); border-color: var(--accent-bg-color); box-shadow: inset 0 0 0 1px var(--accent-bg-color); }
+.atmosphere-preview { min-height: 34px; padding: 10px; border-radius: 7px; border: 1px solid; }
+.atmosphere-preview .line { min-height: 2px; border-radius: 2px; }
+.atmosphere-preview .first { min-width: 84px; opacity: 0.75; }
+.atmosphere-preview .second { min-width: 58px; }
+
+/* Títulos das configurações e da apresentação */
+.poetic { padding-bottom: 10px; border-bottom: 1px solid var(--am-border); }
+.poetic-line { min-height: 2px; min-width: 48px; background-image: linear-gradient(90deg, var(--am-spectrum)); }
+.badge { font-size: 11.5px; font-weight: 500; padding: 2px 9px; border-radius: 999px; background-color: var(--am-hover); color: var(--window-fg-color); }
+.badge.on { background-color: var(--am-soft); color: var(--accent-color); }
+.badge.strong { background-color: var(--accent-bg-color); color: var(--accent-fg-color); }
+
+/* Boas-vindas */
+.steps { background-color: var(--am-sidebar); border-bottom: 1px solid var(--am-border); padding: 9px 16px; }
+.steps .step { font-size: 12.5px; padding: 3px 10px 3px 4px; border-radius: 999px; color: var(--am-muted); }
+.steps .step.current { background-color: var(--am-soft); color: var(--accent-color); font-weight: 600; }
+.steps .number { min-width: 18px; min-height: 18px; border-radius: 9px; border: 1px solid currentColor; font-size: 10.5px; }
+.welcome-foot { background-color: var(--am-sidebar); border-top: 1px solid var(--am-border); padding: 10px 16px; }
+.option { padding: 11px 13px; border-radius: 10px; background: var(--am-surface); border: 1px solid var(--am-border); box-shadow: none; font-weight: 400; }
+.option:hover { border-color: var(--am-muted); }
+.option:checked { background-color: var(--am-soft); border-color: var(--accent-bg-color); }
+.option .dim-label { font-size: 12.5px; }
+.option:checked .dim-label { color: inherit; }
+.option .option-title { font-weight: 600; }
+.option .dot { min-width: 7px; min-height: 7px; padding: 3px; border-radius: 99px; border: 1.5px solid var(--am-muted); background-clip: content-box; margin-top: 2px; }
+.option:checked .dot { border-color: var(--accent-color); background-color: var(--accent-color); }
+
 /* Prévia da apresentação: o fundo faz o papel da área de trabalho. */
-.sample-desk { background-color: #5F6F58; border-radius: 14px; padding: 22px; }
+.sample-desk { background-color: #5F6F58; border-radius: 12px; padding: 16px; }
 .sample-desk.dark { background-color: #3A4437; }
 .sample-note.free { box-shadow: none; }
 .sample-note.free label { text-shadow: 0 1px 3px var(--note-shadow, transparent); }

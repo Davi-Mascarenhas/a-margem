@@ -19,6 +19,7 @@ ALIGN_ICONS = {
 
 
 COLOR_HINTS = {
+    "atmosphere": _("O estilo Atmosfera usa as cores do tema."),
     "free": _("O estilo Livre não tem cor de fundo."),
     "terminal": _("O estilo Terminal usa só fundos escuros."),
 }
@@ -141,7 +142,7 @@ class AppearancePopover(Gtk.Popover):
         # A atmosfera define a própria cor; escolher uma leva a nota ao estilo Papel.
         self._colors.select("" if note.style == "atmosphere" else note.color)
         self._colors.set_visible(not free)
-        self._colors.set_style(note.style)
+        self._colors.set_style("paper" if note.style == "atmosphere" else note.style)
         self._styles.select(note.style)
         self._fonts.set_selected(FONTS.index(note.font_family))
         self._fonts.set_sensitive(not terminal)

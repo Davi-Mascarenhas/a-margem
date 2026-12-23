@@ -1,0 +1,83 @@
+"""Escolha entre as seis atmosferas, cada uma com uma prévia nas próprias cores."""
+
+from gi.repository import Gdk, Gtk
+
+from ..atmosphere import ATMOSPHERES, SPECTRUM, SYSTEM, resolve
+from ..config import Config
+from ..i18n import _
+
+_previews: Gtk.CssProvider | None = None
+
+
+def _preview_classes() -> None:
+    global _previews
+    if _previews is None:
+        rules = []
+        for look in ATMOSPHERES.values():
+            line = f"linear-gradient(90deg, {', '.join(SPECTRUM)})" if look.name == "pride" \
+                else f"linear-gradient({look.accent}, {look.accent})"
+            rules.append(
+                f".atmosphere-{look.name} {{ background: {look.bg}; border-color: {look.border}; }}"
+                f" .atmosphere-{look.name} .first {{ background: {look.text}; }}"
+                f" .atmosphere-{look.name} .second {{ background-image: {line}; }}")
+        _previews = Gtk.CssProvider()
+        _previews.load_from_string("\n".join(rules))
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), _previews, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2)
+
+
+class AtmospherePicker(Gtk.FlowBox):
+    """Acompanha a configuração: a escolha também pode vir do Entrelinhas."""
+
+    def __init__(self, config: Config):
+        super().__init__(
+            selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=2,
+            max_children_per_line=3, column_spacing=8, row_spacing=8, hexpand=True)
+        _preview_classes()
+        self._config = config
+        self.buttons: dict[str, Gtk.ToggleButton] = {}
+        group = None
+        for look in ATMOSPHERES.values():
+            button = Gtk.ToggleButton(group=group, css_classes=["atmosphere-card"],
+                                      child=self._preview(look.name, look.label))
+            group = group or button
+            button.update_property([Gtk.AccessibleProperty.LABEL], [look.label])
+            button.connect("toggled", self._chosen, look.name)
+            self.buttons[look.name] = button
+            # Um só ponto de foco por atmosfera: o botão, e não a célula em volta dele.
+            self.append(Gtk.FlowBoxChild(child=button, focusable=False))
+        self._show(config["theme"])
+        self._stop = config.connect(
+            lambda name: name == "theme" and self._show(config["theme"]))
+        self.connect("destroy", lambda _box: self._stop())
+
+    @staticmethod
+    def _preview(name: str, label: str) -> Gtk.Box:
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                       css_classes=["atmosphere-preview", f"atmosphere-{name}"])
+        for line in ("first", "second"):
+            page.append(Gtk.Box(css_classes=["line", line], halign=Gtk.Align.START))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.append(page)
+        box.append(Gtk.Label(label=label, ellipsize=3))
+        return box
+
+    def _show(self, theme: str) -> None:
+        for name, button in self.buttons.items():
+            button.set_active(name == theme)
+
+    def _chosen(self, button: Gtk.ToggleButton, name: str) -> None:
+        if button.get_active():
+            self._config["theme"] = name
+
+
+def follow_system(config: Config, dark: bool, enabled: bool) -> None:
+    """Liga ou desliga o acompanhamento do GNOME, sem trocar as cores do momento."""
+    if enabled:
+        config["theme"] = SYSTEM
+    elif config["theme"] == SYSTEM:
+        config["theme"] = resolve(SYSTEM, dark)
+
+
+FOLLOW_SYSTEM = _("Acompanhar o sistema")
+FOLLOW_SYSTEM_HINT = _("Alterna entre Claro e Escuro com o GNOME")
