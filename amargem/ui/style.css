@@ -107,10 +107,9 @@ banner > revealer > widget { background-color: var(--am-soft); color: var(--wind
 .central-bar, .central-bar:backdrop { min-height: 38px; padding: 0 4px; background: var(--headerbar-bg-color); border-bottom: 1px solid var(--am-border); box-shadow: none; }
 .central-bar > windowhandle > box { min-height: 38px; padding: 0 6px; }
 .central-bar .brand { font-weight: 600; font-size: 13.5px; }
-.mural-tools { padding: 7px 14px; min-height: 32px; }
+.mural-tools { padding: 9px 13px 9px 17px; min-height: 30px; }
 .mural-tools button { min-height: 30px; min-width: 30px; padding: 0; color: var(--am-muted); }
-.mural-tools button:hover, .mural-tools button.toggle:checked { color: var(--window-fg-color); }
-.mural-tools button.toggle:checked { background-color: var(--am-soft); color: var(--accent-color); }
+.mural-tools button:hover { color: var(--window-fg-color); }
 .mural-tools button.error { min-height: 26px; padding: 0 10px; color: var(--error-color); }
 .mural-tools .place { font-size: 13px; color: var(--am-muted); }
 .mural-tools .count { font-size: 12px; font-feature-settings: "tnum"; }
@@ -127,7 +126,7 @@ banner > revealer > widget { background-color: var(--am-soft); color: var(--wind
 .notes-list > row { padding: 0; margin: 1px 0; border-radius: 9px; background: none; }
 .notes-grid > child:focus-visible, .notes-list > row:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 .card-picture { border-radius: 7px; }
-.filter-active > button { color: var(--accent-color); background-color: var(--am-soft); }
+.drawer .nav-heading > menubutton.filter-active > button { color: var(--accent-color); background-color: var(--am-soft); }
 .note-card { border-radius: 11px; padding: 9px 13px 10px 13px; box-shadow: 0 4px 16px var(--am-shadow); transition: box-shadow 130ms ease-out; }
 .note-card:hover { box-shadow: 0 8px 22px var(--am-shadow); }
 .note-card.terminal { border-radius: 8px; }
@@ -151,23 +150,32 @@ banner > revealer > widget { background-color: var(--am-soft); color: var(--wind
 .note-dot { min-width: 14px; min-height: 14px; border-radius: 7px; border: 1px solid alpha(currentColor, 0.2); }
 .tag { font-size: 0.8em; padding: 1px 7px; border-radius: 6px; background-color: alpha(currentColor, 0.1); }
 
-/* Barra lateral, por cima do mural */
+/* Barra lateral, por cima do mural. Títulos, ícones, busca e rodapé partem dos mesmos 24 px; os
+   textos, dos mesmos 51 px. */
 .drawer { background-color: var(--sidebar-bg-color); border-right: 1px solid var(--am-border); }
-.drawer searchbar, .drawer entry { background-color: var(--am-surface); box-shadow: inset 0 0 0 1px var(--am-border); }
+.drawer .nav-heading > button, .drawer .nav-heading > menubutton > button, .drawer .settings > button { color: var(--am-muted); }
+.drawer .nav-heading > button:hover, .drawer .nav-heading > menubutton > button:hover, .drawer .nav-heading > menubutton > button:checked, .drawer .settings > button:hover { color: var(--window-fg-color); background-color: var(--am-hover); }
+.drawer .nav-heading { margin: 22px 17px 6px 24px; min-height: 28px; }
+.drawer .nav-heading.top { margin: 19px 17px 15px 24px; }
+.drawer .nav-heading > button, .drawer .nav-heading > menubutton > button { min-width: 28px; min-height: 28px; padding: 0; }
+.drawer .nav-title { font-size: 10.5px; font-weight: 600; letter-spacing: 1.5px; color: var(--am-muted); }
+.drawer entry { margin: 0 12px; padding: 0 12px; min-height: 38px; border-radius: 9px; font-size: 13px; background-color: var(--am-surface); box-shadow: inset 0 0 0 1px var(--am-border); }
+.drawer entry > image:first-child { margin: 0 5px 0 0; color: var(--am-muted); }
 .drawer entry:focus-within { box-shadow: none; }
-.drawer .tools button { min-width: 28px; min-height: 32px; padding: 0 3px; }
-.drawer list { background: none; padding: 0 10px; }
-.drawer list row { min-height: 32px; margin: 1px 0; padding: 0 4px; border-radius: 8px; color: var(--am-muted); }
+.drawer list { background: none; padding: 0 12px; }
+.drawer list row { min-height: 38px; margin-bottom: 5px; padding: 0 12px; border-radius: 7px; font-size: 13px; color: var(--am-muted); }
 .drawer list row:hover { background-color: var(--am-hover); color: var(--window-fg-color); }
-.drawer list row:selected { background-color: var(--am-soft); color: var(--accent-color); font-weight: 500; }
+.drawer list row:selected { background-color: var(--am-soft); color: var(--accent-color); background-image: linear-gradient(180deg, var(--am-spectrum)); background-size: 3px 100%; background-repeat: no-repeat; }
 .drawer list row:selected .count { color: inherit; }
-.drawer .count { font-size: 11.5px; font-feature-settings: "tnum"; }
-.drawer .nav-title { font-size: 10.5px; font-weight: 600; letter-spacing: 1.6px; color: var(--am-muted); }
-.drawer .settings { border-top: 1px solid var(--am-border); border-radius: 0; padding: 0; margin: 0 14px; }
-.drawer .settings button { min-height: 34px; padding: 0 8px; margin: 6px -4px 8px -4px; font-weight: 400; color: var(--am-muted); }
-.drawer .settings button:hover { color: var(--window-fg-color); background-color: var(--am-hover); }
-.nav-mark { min-width: 3px; border-radius: 3px; margin: 4px 0; background-image: linear-gradient(180deg, var(--am-spectrum)); opacity: 0; }
-row:selected .nav-mark { opacity: 1; }
+.drawer .count { font-size: 11px; font-feature-settings: "tnum"; }
+.drawer .settings { border-top: 1px solid var(--am-border); padding: 8px 0 11px 0; margin: 0 12px; }
+.drawer .settings > button { min-height: 38px; padding: 0 12px; border-radius: 7px; font-size: 13px; font-weight: 400; }
+/* Em janelas baixas, a lista fica com a altura que os respiros usariam. */
+.drawer.short .nav-heading { margin-top: 8px; margin-bottom: 2px; }
+.drawer.short .nav-heading.top { margin-top: 8px; margin-bottom: 4px; }
+.drawer.short entry, .drawer.short .settings > button { min-height: 32px; }
+.drawer.short list row { min-height: 32px; margin-bottom: 2px; }
+.drawer.short .settings { padding: 4px 0; }
 .serif-title { font-family: "Literata", "Noto Serif", "Liberation Serif", serif; font-weight: 500; }
 /* Os tamanhos padrão caem em frações de pixel nas quais o GTK apara o topo das maiúsculas. */
 .serif-title.title-1 { font-size: 18pt; }

@@ -36,6 +36,8 @@ EMPTY = {
     "archived": (_("Nada arquivado"), _("Guarde aqui o que já não precisa estar à vista.")),
     "trash": (_("A lixeira está vazia"), _("Notas excluídas esperam aqui até você decidir.")),
 }
+# As mesmas medidas da navegação do Entrelinhas.
+SIDEBAR_WIDTH = 244
 SORTS = (
     ("updated", _("Última edição")), ("created", _("Data de criação")),
     ("title", _("Título")), ("color", _("Cor")),
@@ -61,8 +63,7 @@ class SidebarRow(Gtk.ListBoxRow):
         self.key = key
         self.label = label
         self._count = Gtk.Label(css_classes=["count"])
-        box = Gtk.Box(spacing=9, margin_end=6)
-        box.append(Gtk.Box(css_classes=["nav-mark"]))
+        box = Gtk.Box(spacing=11)
         box.append(Gtk.Image(icon_name=icon))
         box.append(Gtk.Label(label=label, xalign=0, hexpand=True, ellipsize=3))
         box.append(self._count)
@@ -84,7 +85,7 @@ class MainWindow(Adw.ApplicationWindow):
             default_height=self.config["window_height"],
         )
         self.selecting = False
-        self._closed = self._narrow = False
+        self._closed = self._narrow = self._can_empty = False
         self._section, self._tag = "all", ""
         self._kind, self._color = "", ""
         self._items: dict[str, NoteItem] = {}
@@ -117,41 +118,48 @@ class MainWindow(Adw.ApplicationWindow):
         # Recolhida de propósito em qualquer largura: a barra desliza por cima do mural, que não
         # muda de lugar.
         self._split = Adw.OverlaySplitView(
-            collapsed=True, show_sidebar=False, min_sidebar_width=236, max_sidebar_width=236,
+            collapsed=True, show_sidebar=False, min_sidebar_width=SIDEBAR_WIDTH,
+            max_sidebar_width=SIDEBAR_WIDTH, sidebar_width_unit=Adw.LengthUnit.PX,
             enable_show_gesture=False, vexpand=True,
         )
-        content = self._build_content()
+        view = self._build_content()
         self._split.set_sidebar(self._build_sidebar())
-        self._split.set_content(content)
-        self._panel = Gtk.ToggleButton(
-            icon_name="sidebar-show-symbolic", css_classes=["flat"],
-            tooltip_text=_("Barra lateral (F9)"))
-        self._panel.bind_property(
-            "active", self._split, "show-sidebar",
-            GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
         self._split.connect("notify::show-sidebar", self._sidebar_toggled)
+        self._panel = Gtk.Button(icon_name="sidebar-show-symbolic", css_classes=["flat"],
+                                 tooltip_text=_("Mostrar a barra lateral (F9)"),
+                                 action_name="win.sidebar")
         self._create = Gtk.Button(icon_name="list-add-symbolic", css_classes=["flat"],
                                   tooltip_text=_("Criar nota"), action_name="app.new-note")
         header = Adw.HeaderBar(css_classes=["central-bar"], show_title=False)
-        header.pack_start(Gtk.Label(label=APP_NAME, css_classes=["brand"], margin_start=8))
-        # Como no Entrelinhas, os botões ficam em uma faixa própria, fora da barra de título.
-        tools = Gtk.Box(spacing=6, css_classes=["mural-tools"])
-        for widget in (self._panel, self._heading, self._create):
-            tools.append(widget)
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["mural"])
-        body.append(tools)
-        body.append(self._split)
+        header.pack_start(Gtk.Label(label=APP_NAME, css_classes=["brand"]))
+        # Como no Entrelinhas, os botões ficam em uma faixa própria, fora da barra de título. Ela
+        # fica por cima da divisão: a barra lateral vai até o topo e a faixa segue clicável.
+        place = Gtk.Box(spacing=8)
+        place.append(self._panel)
+        place.append(self._heading)
+        self._tools = Gtk.CenterBox(start_widget=place, end_widget=self._create,
+                                    valign=Gtk.Align.START, css_classes=["mural-tools"])
+        room = Gtk.Box()
+        self._same_height = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.VERTICAL)
+        self._same_height.add_widget(self._tools)
+        self._same_height.add_widget(room)
+        self._selection_bar = self._build_selection_bar()
+        self._page = Adw.ToolbarView(content=view, reveal_bottom_bars=False, vexpand=True)
+        self._page.add_bottom_bar(self._selection_bar)
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        page.append(room)
+        page.append(self._page)
+        self._split.set_content(page)
+        body = Gtk.Overlay(child=self._split, css_classes=["mural"])
+        body.add_overlay(self._tools)
         self._toolbar = Adw.ToolbarView(content=body)
         self._toolbar.add_top_bar(header)
-        self._selection_bar = self._build_selection_bar()
-        self._toolbar.add_bottom_bar(self._selection_bar)
-        self._toolbar.set_reveal_bottom_bars(False)
         self.toasts = Adw.ToastOverlay(child=self._toolbar)
         self.set_content(self.toasts)
         self._show_hidden()
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 720sp"))
-        narrow.connect("apply", lambda _b: setattr(self, "_narrow", True))
-        narrow.connect("unapply", lambda _b: setattr(self, "_narrow", False))
+        narrow.connect("apply", lambda _b: self._set_narrow(True))
+        narrow.connect("unapply", lambda _b: self._set_narrow(False))
         for widget in (self._select_everything, self._selected_label):
             narrow.add_setter(widget, "visible", False)
         self.add_breakpoint(narrow)
@@ -166,18 +174,16 @@ class MainWindow(Adw.ApplicationWindow):
                                       popover=self._build_filter(), tooltip_text=_("Filtrar"))
         self._more = Gtk.MenuButton(icon_name="view-more-symbolic", css_classes=["flat"],
                                     tooltip_text=_("Criar, ordenar e outras ações"))
-        tools = Gtk.Box(spacing=2, css_classes=["tools"], margin_start=12, margin_end=8,
-                        margin_top=12, margin_bottom=8)
-        for widget in (self.search, self._filter, self._more):
-            tools.append(widget)
+        self._collapse = Gtk.Button(icon_name="sidebar-show-symbolic", css_classes=["flat"],
+                                    tooltip_text=_("Ocultar a barra lateral (F9)"),
+                                    action_name="win.sidebar")
 
         self._sections = Gtk.ListBox()
         self._rows = {key: SidebarRow(key, label, icon) for key, label, icon in SECTION_ROWS}
         for row in self._rows.values():
             self._sections.append(row)
         self._tags = Gtk.ListBox()
-        self._tags_title = Gtk.Label(label=_("ETIQUETAS"), xalign=0, margin_start=20,
-                                     margin_top=16, margin_bottom=5, css_classes=["nav-title"])
+        self._tags_title = self._nav_heading(_("ETIQUETAS"))
         self._sections.connect("row-selected", self._section_selected)
         self._tags.connect("row-selected", self._tag_selected)
         for rows in (self._sections, self._tags):
@@ -186,10 +192,11 @@ class MainWindow(Adw.ApplicationWindow):
         clicks.connect("pressed", self._tag_menu)
         self._tags.add_controller(clicks)
         lists = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        for widget in (self._sections, self._tags_title, self._tags):
+        for widget in (self._nav_heading(_("NOTAS"), self._filter, self._more), self._sections,
+                       self._tags_title, self._tags):
             lists.append(widget)
 
-        content = Gtk.Box(spacing=9)
+        content = Gtk.Box(spacing=11)
         content.append(Gtk.Image(icon_name="emblem-system-symbolic"))
         content.append(Gtk.Label(label=_("Configurações"), xalign=0, hexpand=True))
         content.append(Gtk.Label(label="Ctrl+,", css_classes=["count"]))
@@ -199,10 +206,27 @@ class MainWindow(Adw.ApplicationWindow):
         footer = Gtk.Box(css_classes=["settings"])
         footer.append(settings)
         drawer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["drawer"])
-        for widget in (tools, Gtk.ScrolledWindow(
+        top = self._nav_heading(_("SEU ESPAÇO"), self._collapse)
+        top.add_css_class("top")
+        for widget in (top, self.search, Gtk.ScrolledWindow(
                 child=lists, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True), footer):
             drawer.append(widget)
-        return drawer
+        # A altura da barra é independente da largura da janela, que já tem o próprio limite.
+        fitted = Adw.BreakpointBin(child=drawer, width_request=SIDEBAR_WIDTH, height_request=200)
+        short = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-height: 480px"))
+        short.connect("apply", lambda _b: drawer.add_css_class("short"))
+        short.connect("unapply", lambda _b: drawer.remove_css_class("short"))
+        fitted.add_breakpoint(short)
+        return fitted
+
+    @staticmethod
+    def _nav_heading(title: str, *buttons: Gtk.Widget) -> Gtk.Box:
+        heading = Gtk.Box(css_classes=["nav-heading"])
+        heading.append(Gtk.Label(label=title, xalign=0, hexpand=True, css_classes=["nav-title"]))
+        for button in buttons:
+            button.set_valign(Gtk.Align.CENTER)
+            heading.append(button)
+        return heading
 
     def _more_menu(self) -> Gio.Menu:
         menu, order, more = Gio.Menu(), Gio.Menu(), Gio.Menu()
@@ -227,10 +251,10 @@ class MainWindow(Adw.ApplicationWindow):
         self._extension_banner = Adw.Banner()
         self._extension_banner.connect("button-clicked", lambda _b: self._fix_extension())
         self._title = Gtk.Label(xalign=0, ellipsize=3, css_classes=["place"])
-        self._summary = Gtk.Label(xalign=0, hexpand=True, css_classes=["count"])
+        self._summary = Gtk.Label(xalign=0, css_classes=["count"])
         self._empty_trash = Gtk.Button(label=_("Esvaziar lixeira"), css_classes=["flat", "error"],
                                        action_name="win.empty-trash", visible=False)
-        self._heading = Gtk.Box(spacing=8, hexpand=True)
+        self._heading = Gtk.Box(spacing=8)
         for widget in (self._title, self._summary, self._empty_trash):
             self._heading.append(widget)
 
@@ -544,7 +568,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _selection_changed(self) -> None:
         for item in self._store:
             item.emit("changed")
-        self._toolbar.set_reveal_bottom_bars(self.selecting)
+        self._page.set_reveal_bottom_bars(self.selecting)
         self._show_batch()
 
     def _show_batch(self) -> None:
@@ -668,7 +692,8 @@ class MainWindow(Adw.ApplicationWindow):
         self._summary.set_label(
             ngettext("{count} nota", "{count} notas", count).format(count=count) if count else ""
         )
-        self._empty_trash.set_visible(self._section == "trash" and count > 0)
+        self._can_empty = self._section == "trash" and count > 0
+        self._fit_tools()
         self._stack.set_visible_child_name(self.config["layout"] if count else "empty")
         active = bool(self._kind or self._color)
         (self._filter.add_css_class if active else self._filter.remove_css_class)("filter-active")
@@ -797,12 +822,25 @@ class MainWindow(Adw.ApplicationWindow):
     def _close_sidebar(self) -> None:
         self._split.set_show_sidebar(False)
 
+    def _set_narrow(self, narrow: bool) -> None:
+        self._narrow = narrow
+        self._fit_tools()
+
+    def _fit_tools(self) -> None:
+        """Com a barra lateral aberta, a faixa ocupa só o que sobra ao lado dela."""
+        beside = self._split.get_show_sidebar()
+        self._tools.set_margin_start(SIDEBAR_WIDTH + 7 if beside else 0)
+        self._empty_trash.set_visible(self._can_empty and not (beside and self._narrow))
+
     def _sidebar_toggled(self, *_args: object) -> None:
+        self._fit_tools()
         if self._split.get_show_sidebar():
+            # Quem veio pelo botão continua no botão equivalente; por F9, segue para a lista.
             row = self._sections.get_selected_row() or self._tags.get_selected_row()
-            if row:
-                row.grab_focus()
+            (self._collapse if self._panel.has_focus() or not row else row).grab_focus()
+            self._panel.set_visible(False)
         else:
+            self._panel.set_visible(True)
             self._panel.grab_focus()
 
     def _on_key(self, _controller, value: int, _code: int, state: Gdk.ModifierType) -> bool:

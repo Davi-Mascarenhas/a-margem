@@ -477,7 +477,9 @@ class CentralTest(InterfaceTestCase):
         self.assertTrue(window._split.get_collapsed())
         window.activate_action("win.sidebar")
         self.assertTrue(window._split.get_show_sidebar())
-        self.assertTrue(window._panel.get_active())
+        # Aberta, ela vai até o topo: o botão da faixa sai e o do cabeçalho dela o substitui.
+        self.assertFalse(window._panel.get_visible())
+        self.assertGreater(window._tools.get_margin_start(), 200)
         window._on_key(None, Gdk.KEY_Escape, 0, Gdk.ModifierType(0))
         self.assertFalse(window._split.get_show_sidebar())
         window.activate_action("win.search")
