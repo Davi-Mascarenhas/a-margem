@@ -46,6 +46,9 @@ EXTENSION_OFF = _("A extensão da área de trabalho não está ativa; suas notas
 EXTENSION_BANNERS = {
     "relogin": (_("As notas estão abrindo em janelas até você encerrar a sessão e entrar "
                   "novamente para concluir a ativação da extensão."), _("Encerrar sessão…")),
+    "outdated": (_("O GNOME ainda usa a cópia anterior da extensão, e as notas estão abrindo em "
+                   "janelas. Encerre a sessão e entre novamente para concluir a atualização."),
+                 _("Encerrar sessão…")),
     **dict.fromkeys(("missing", "disabled", "waiting", "user_disabled"),
                     (EXTENSION_OFF, _("Ativar extensão"))),
     "error": (EXTENSION_OFF, _("Ver detalhes")),
@@ -115,7 +118,7 @@ class MainWindow(Adw.ApplicationWindow):
         # muda de lugar.
         self._split = Adw.OverlaySplitView(
             collapsed=True, show_sidebar=False, min_sidebar_width=236, max_sidebar_width=236,
-            enable_show_gesture=False, css_classes=["mural"],
+            enable_show_gesture=False, vexpand=True,
         )
         content = self._build_content()
         self._split.set_sidebar(self._build_sidebar())
@@ -130,10 +133,15 @@ class MainWindow(Adw.ApplicationWindow):
         self._create = Gtk.Button(icon_name="list-add-symbolic", css_classes=["flat"],
                                   tooltip_text=_("Criar nota"), action_name="app.new-note")
         header = Adw.HeaderBar(css_classes=["central-bar"], show_title=False)
-        header.pack_start(self._panel)
-        header.pack_start(Gtk.Label(label=APP_NAME, css_classes=["brand"], margin_start=4))
-        header.pack_end(self._create)
-        self._toolbar = Adw.ToolbarView(content=self._split)
+        header.pack_start(Gtk.Label(label=APP_NAME, css_classes=["brand"], margin_start=8))
+        # Como no Entrelinhas, os botões ficam em uma faixa própria, fora da barra de título.
+        tools = Gtk.Box(spacing=6, css_classes=["mural-tools"])
+        for widget in (self._panel, self._heading, self._create):
+            tools.append(widget)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["mural"])
+        body.append(tools)
+        body.append(self._split)
+        self._toolbar = Adw.ToolbarView(content=body)
         self._toolbar.add_top_bar(header)
         self._selection_bar = self._build_selection_bar()
         self._toolbar.add_bottom_bar(self._selection_bar)
@@ -218,12 +226,11 @@ class MainWindow(Adw.ApplicationWindow):
             {"notes_hidden": False}))
         self._extension_banner = Adw.Banner()
         self._extension_banner.connect("button-clicked", lambda _b: self._fix_extension())
-        self._title = Gtk.Label(xalign=0, css_classes=["serif-title", "title-2"], hexpand=True,
-                                ellipsize=3)
-        self._summary = Gtk.Label(css_classes=["dim-label"], valign=Gtk.Align.BASELINE)
+        self._title = Gtk.Label(xalign=0, ellipsize=3, css_classes=["place"])
+        self._summary = Gtk.Label(xalign=0, hexpand=True, css_classes=["count"])
         self._empty_trash = Gtk.Button(label=_("Esvaziar lixeira"), css_classes=["flat", "error"],
                                        action_name="win.empty-trash", visible=False)
-        self._heading = Gtk.Box(spacing=10, margin_start=24, margin_end=24, margin_top=16)
+        self._heading = Gtk.Box(spacing=8, hexpand=True)
         for widget in (self._title, self._summary, self._empty_trash):
             self._heading.append(widget)
 
@@ -249,7 +256,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._stack.add_named(self._empty, "empty")
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        for widget in (self._banner, self._extension_banner, self._heading, self._stack):
+        for widget in (self._banner, self._extension_banner, self._stack):
             box.append(widget)
         # O detalhe em arco-íris da Pride; nas outras atmosferas, é invisível.
         view = Gtk.Overlay(child=box)
@@ -657,8 +664,6 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _show_heading(self, count: int, filtered: bool) -> None:
         title = self._tag or self._rows[self._section].label
-        # No mural inteiro, as notas falam por si.
-        self._heading.set_visible(bool(self._tag or filtered) or self._section != "all")
         self._title.set_label(title)
         self._summary.set_label(
             ngettext("{count} nota", "{count} notas", count).format(count=count) if count else ""
@@ -930,7 +935,7 @@ class MainWindow(Adw.ApplicationWindow):
             if not accepted and not shell.enabled_on_login():
                 self.open_preferences("desktop")
 
-        if self._extension_state == "relogin":
+        if self._extension_state in ("relogin", "outdated"):
             self.app.extension.log_out(logging_out)
         elif self._extension_state in ("missing", "error"):
             self.open_preferences("desktop")
