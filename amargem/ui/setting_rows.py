@@ -28,9 +28,17 @@ class SettingRow(Gtk.Box):
         self.append(texts)
         if control:
             control.set_valign(Gtk.Align.CENTER)
-            control.update_relation([Gtk.AccessibleRelation.LABELLED_BY], [self._title])
-            control.update_relation([Gtk.AccessibleRelation.DESCRIBED_BY], [self._subtitle])
+            self._describe()
             self.append(control)
+
+    def _describe(self) -> None:
+        """Um botão com texto já tem nome; nele, o título da linha entra como descrição."""
+        named = isinstance(self.control, Gtk.Button) and self.control.get_label()
+        title, subtitle = self.get_title(), self.get_subtitle().strip()
+        self.control.update_property(
+            [Gtk.AccessibleProperty.DESCRIPTION], [title if named else subtitle])
+        if not named:
+            self.control.update_property([Gtk.AccessibleProperty.LABEL], [title])
 
     def get_title(self) -> str:
         return self._title.get_label()
@@ -41,6 +49,8 @@ class SettingRow(Gtk.Box):
     def set_subtitle(self, text: str) -> None:
         self._subtitle.set_label(text)
         self._subtitle.set_visible(bool(text))
+        if self.control:
+            self._describe()
 
     def stack(self, stacked: bool) -> None:
         """Em telas estreitas, um controle largo passa para baixo do texto."""

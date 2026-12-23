@@ -1,6 +1,7 @@
 """Interface montada sem ser apresentada. Exige um monitor, mas não abre janelas."""
 
 import unittest
+import warnings
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
@@ -290,6 +291,18 @@ class CentralTest(InterfaceTestCase):
         self.assertTrue(picker.buttons["tide"].get_active())
         self.assertEqual(rows["Tamanho"].control.get_value(), 18)
         self.assertEqual(rows["Tamanho"].get_subtitle(), "18 px")
+
+    def test_settings_name_their_controls_for_screen_readers(self):
+        from amargem.ui.preferences import PreferencesDialog
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            rows = self.setting_rows(PreferencesDialog(self.central()))
+        for title in ("Fonte", "Tamanho", "Animações"):
+            self.assertTrue(Gtk.test_accessible_has_property(
+                rows[title].control, Gtk.AccessibleProperty.LABEL), title)
+        self.assertTrue(Gtk.test_accessible_has_property(
+            rows["Criar backup"].control, Gtk.AccessibleProperty.DESCRIPTION))
 
     def test_scrolling_the_page_does_not_move_a_slider(self):
         from amargem.ui.setting_rows import slider
