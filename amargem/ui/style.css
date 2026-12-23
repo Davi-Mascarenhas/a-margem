@@ -102,6 +102,7 @@ flowboxchild { padding: 0; }
 .sample-note.glass { border-radius: 6px; }
 
 /* Mural */
+banner > revealer > widget { background-color: var(--am-soft); color: var(--window-fg-color); border-bottom: 1px solid var(--am-border); }
 .central-bar, .central-bar:backdrop { min-height: 38px; padding: 0 4px; background: var(--headerbar-bg-color); border-bottom: 1px solid var(--am-border); box-shadow: none; }
 .central-bar > windowhandle > box { min-height: 38px; padding: 0 6px; }
 .central-bar button { min-height: 28px; min-width: 28px; padding: 0 4px; margin: 2px 0; }

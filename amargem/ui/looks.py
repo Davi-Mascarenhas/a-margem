@@ -7,7 +7,7 @@ from gi.repository import Gdk, Gtk
 
 from ..atmosphere import SPECTRUM, Atmosphere, current
 from ..models import STYLES, Note
-from ..palette import appearance, mix, rgba
+from ..palette import appearance, rgba
 
 FONT_FAMILIES = {
     "sans": '"Ubuntu Sans", "Adwaita Sans", "Cantarell", sans-serif',
@@ -43,9 +43,9 @@ def atmosphere_css(look: Atmosphere) -> str:
         "error-bg-color": look.danger, "error-fg-color": on_danger, "error-color": look.danger,
         "am-muted": look.muted, "am-border": look.border, "am-hover": look.hover,
         "am-soft": look.accent_soft, "am-surface": look.surface, "am-sidebar": look.sidebar,
-        "am-glow": rgba(look.accent, 0.09 if look.dark else 0.07),
+        "am-glow": rgba(look.accent, look.glow),
         "am-shadow": rgba("#000000", 0.3 if look.dark else 0.1),
-        "am-mural": mix(look.sidebar, look.bg, 0.4),
+        "am-mural": look.mural,
         "am-spectrum": ", ".join(SPECTRUM) if look.name == "pride" else "transparent, transparent",
     }
     return ":root { " + " ".join(f"--{key}: {value};" for key, value in variables.items()) + " }"
