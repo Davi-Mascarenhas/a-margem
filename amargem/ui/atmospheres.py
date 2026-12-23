@@ -29,7 +29,7 @@ def _preview_classes() -> None:
 class AtmospherePicker(Gtk.FlowBox):
     """Acompanha a configuração: a escolha também pode vir do Entrelinhas."""
 
-    def __init__(self, config: Config):
+    def __init__(self, config: Config, owner: Gtk.Window):
         super().__init__(
             selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=2,
             max_children_per_line=3, column_spacing=8, row_spacing=8, hexpand=True)
@@ -47,9 +47,10 @@ class AtmospherePicker(Gtk.FlowBox):
             # Um só ponto de foco por atmosfera: o botão, e não a célula em volta dele.
             self.append(Gtk.FlowBoxChild(child=button, focusable=False))
         self._show(config["theme"])
-        self._stop = config.connect(
+        stop = config.connect(
             lambda name: name == "theme" and self._show(config["theme"]))
-        self.connect("destroy", lambda _box: self._stop())
+        # Em uma página nunca aberta, este componente não chega a ter o próprio `unrealize`.
+        owner.connect("unrealize", lambda _window: stop())
 
     @staticmethod
     def _preview(name: str, label: str) -> Gtk.Box:

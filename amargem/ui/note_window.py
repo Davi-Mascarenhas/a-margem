@@ -48,7 +48,7 @@ class NoteWindow(Gtk.ApplicationWindow):
         self._broken_handler = self.notebook.connect("link-broken", self._on_link_broken)
         self._failed_handler = self.notebook.connect("save-failed", self._on_save_failed)
         self.connect("notify::is-active", lambda *_args: self._sync_active())
-        self.connect("destroy", self._on_destroy)
+        self.connect("unrealize", self._on_unrealize)
         for name in ("default-width", "default-height"):
             self.connect(f"notify::{name}", self._on_resized)
         self.show_note()
@@ -257,7 +257,7 @@ class NoteWindow(Gtk.ApplicationWindow):
         if (width, height) != (self.note.width, self.note.height):
             self.notebook.edit(self.note.id, width=width, height=height)
 
-    def _on_destroy(self, _window: Gtk.Window) -> None:
+    def _on_unrealize(self, _window: Gtk.Window) -> None:
         for handler in (self._update_handler, self._broken_handler, self._failed_handler):
             self.notebook.disconnect(handler)
         self._sender.close()

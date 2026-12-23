@@ -6,7 +6,11 @@ from gi.repository import Adw, Gtk
 
 
 class AuxiliaryWindow(Adw.Window):
-    """Um diálogo embutido encolheria junto com a central; uma janela própria aparece inteira."""
+    """Um diálogo embutido encolheria junto com a central; uma janela própria aparece inteira.
+
+    Para soltar o que foi conectado, use `unrealize`: o `destroy` só chega quando mais nada
+    referencia a janela, e os próprios ouvintes a seguram.
+    """
 
     def __init__(self, parent: Gtk.Widget, *, modal: bool = True, **properties: Any):
         super().__init__(

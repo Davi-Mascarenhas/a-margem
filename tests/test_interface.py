@@ -281,6 +281,20 @@ class CentralTest(InterfaceTestCase):
         self.assertEqual(sizes["Tamanho"].get_value(), 18)
         dialog.destroy()
 
+    def test_closed_preferences_let_go_and_open_again(self):
+        window = self.central()
+        listeners = len(self.notebook.config._listeners)
+        with mock.patch.object(Adw.Window, "present", lambda dialog: dialog.realize()):
+            window.open_preferences()
+            first = window._preferences
+            self.assertGreater(len(self.notebook.config._listeners), listeners)
+            first.destroy()
+            self.assertIsNone(window._preferences)
+            self.assertEqual(len(self.notebook.config._listeners), listeners)
+            window.open_preferences()
+        self.assertIsNot(window._preferences, first)
+        window._preferences.destroy()
+
     def test_colors_the_style_does_not_use_are_turned_off(self):
         from amargem.ui.pickers import ColorPicker
 
@@ -400,7 +414,7 @@ class CentralTest(InterfaceTestCase):
         with mock.patch.object(integration.entrelinhas, "visual_preferences",
                                return_value={"theme": "tide"}), \
                 mock.patch.object(Adw.AlertDialog, "present", lambda *args: shown.append(args[0])):
-            row = integration.SyncRow(self.app, warned.append)
+            row = integration.SyncRow(self.app, warned.append, Gtk.Window())
             row.switch.set_active(True)
             shown[-1].emit("response", "cancel")
             self.assertFalse(row.switch.get_active() or self.app.sync.enabled)

@@ -195,7 +195,7 @@ class PreferencesWindow(AuxiliaryWindow):
     def _follow(self, name: str, show: Callable[[], object]) -> None:
         """A central, os atalhos e o Entrelinhas também mudam opções com esta janela aberta."""
         stop = self.config.connect(lambda changed: changed == name and show())
-        self.connect("destroy", lambda _window: stop())
+        self.connect("unrealize", lambda _window: stop())
 
     def _switch(self, name: str, title: str, subtitle: str = "") -> Adw.SwitchRow:
         row = Adw.SwitchRow(title=title, subtitle=subtitle, active=self.config[name])
@@ -378,7 +378,7 @@ class PreferencesWindow(AuxiliaryWindow):
             self.config, style.get_dark(), row.get_active()))
         self._follow("theme", lambda: system.set_active(self.config["theme"] == SYSTEM))
         atmospheres = Adw.PreferencesGroup()
-        atmospheres.add(AtmospherePicker(self.config))
+        atmospheres.add(AtmospherePicker(self.config, self))
         return self._page(
             "appearance", _("Aparência"), "applications-graphics-symbolic", atmospheres,
             self._group("", system, *self._sync_summary()),
@@ -410,7 +410,7 @@ class PreferencesWindow(AuxiliaryWindow):
 
         show()
         stop = self.app.sync.connect(show)
-        self.connect("destroy", lambda _window: stop())
+        self.connect("unrealize", lambda _window: stop())
         return [row]
 
     def _color_row(self) -> Adw.PreferencesRow:
@@ -428,7 +428,7 @@ class PreferencesWindow(AuxiliaryWindow):
 
         show("default_color")
         stop = self.config.connect(show)
-        self.connect("destroy", lambda _window: stop())
+        self.connect("unrealize", lambda _window: stop())
         row = Adw.PreferencesRow(title=_("Cor inicial"), activatable=False)
         labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True,
                          valign=Gtk.Align.CENTER)
@@ -509,7 +509,7 @@ class PreferencesWindow(AuxiliaryWindow):
     def _entrelinhas(self) -> Adw.PreferencesPage:
         found = entrelinhas.detect()
         if found:
-            rows: list[Gtk.Widget] = [SyncRow(self.app, self.toast)]
+            rows: list[Gtk.Widget] = [SyncRow(self.app, self.toast, self)]
             if entrelinhas.visual_preferences():
                 rows.append(self._button_row(
                     _("Importar aparência"),
@@ -573,7 +573,7 @@ class PreferencesWindow(AuxiliaryWindow):
             _("Lixeira"), "", _("Esvaziar…"), self._empty_trash, "destructive-action")
         self._show_trash()
         handler = self.notebook.connect("note-removed", lambda *_args: self._show_trash())
-        self.connect("destroy", lambda _window: self.notebook.disconnect(handler))
+        self.connect("unrealize", lambda _window: self.notebook.disconnect(handler))
         return self._page(
             "data", _("Dados & Backup"), "drive-harddisk-symbolic",
             self._group(

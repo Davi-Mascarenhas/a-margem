@@ -120,7 +120,7 @@ class CodeEditor(TextEditor):
         keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", self._on_key)
         self.view.add_controller(keys)
-        self.connect("destroy", lambda _widget: self._cancel())
+        self.connect("unrealize", lambda _widget: self._cancel())
 
     def _on_changed(self, buffer: Gtk.TextBuffer) -> None:
         super()._on_changed(buffer)

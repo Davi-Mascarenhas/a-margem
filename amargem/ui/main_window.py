@@ -882,7 +882,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         if self._preferences is None:
             self._preferences = PreferencesWindow(self)
-            self._preferences.connect("destroy", self._preferences_closed)
+            self._preferences.connect("unrealize", self._preferences_closed)
         if page:
             self._preferences.show_page(page)
         self._preferences.present()

@@ -180,21 +180,21 @@ class OnboardingWindow(AuxiliaryWindow):
                 self._show_sample()
 
         stop = self.config.connect(changed)
-        self.connect("destroy", lambda _window: stop())
+        self.connect("unrealize", lambda _window: stop())
         group = Adw.PreferencesGroup()
         group.add(system)
         self._styles = Choice([(name, {"label": STYLE_LABELS[name]}) for name in STYLES],
                               self._choose_style)
         self._styles.select(self.config["default_style"])
         handler = manager.connect("notify::dark", self._show_dark)
-        self.connect("destroy", lambda _window: manager.disconnect(handler))
+        self.connect("unrealize", lambda _window: manager.disconnect(handler))
         self._show_dark(manager)
         self._show_sample()
         return self._page(
             _("Seu espaço, sua luz."),
             _("Escolha a atmosfera das suas anotações e o ponto de partida das novas notas. Cada "
               "uma pode mudar depois."),
-            AtmospherePicker(self.config), group,
+            AtmospherePicker(self.config, self), group,
             self._field(_("Estilo das novas notas"), self._styles, self._sample),
         )
 

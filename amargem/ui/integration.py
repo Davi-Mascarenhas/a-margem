@@ -59,7 +59,7 @@ def set_sync(app: "Application", imported: dict[str, Any] | None, warn: Callable
 class SyncRow(Adw.ActionRow):
     """Liga e desliga nos dois aplicativos; a mudança também pode vir do outro lado."""
 
-    def __init__(self, app: "Application", warn: Callable[[str], None]):
+    def __init__(self, app: "Application", warn: Callable[[str], None], owner: Gtk.Window):
         super().__init__(title=_("Sincronizar com o Entrelinhas"), subtitle_lines=4)
         self._app, self._warn = app, warn
         self.switch = Gtk.Switch(valign=Gtk.Align.CENTER)
@@ -68,7 +68,7 @@ class SyncRow(Adw.ActionRow):
         self.set_activatable_widget(self.switch)
         self._show()
         stop = app.sync.connect(self._show)
-        self.connect("destroy", lambda _row: stop())
+        owner.connect("unrealize", lambda _window: stop())
 
     def _show(self) -> None:
         with self.switch.handler_block(self._handler):
