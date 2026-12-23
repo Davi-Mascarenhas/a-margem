@@ -91,7 +91,7 @@ Quando uma nota pedir mais espaço, a seta no canto a leva ao [Entrelinhas](http
 python3 -m unittest discover -s tests -v
 ```
 
-Arquitetura e convenções em [AGENTS.md](AGENTS.md). Próximos passos em [ROADMAP.md](ROADMAP.md).
+Arquitetura e convenções em [docs/desenvolvimento.md](docs/desenvolvimento.md). Próximos passos em [ROADMAP.md](ROADMAP.md).
 
 ## Licença
 
