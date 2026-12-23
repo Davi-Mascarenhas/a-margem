@@ -2,6 +2,17 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## 0.2.0 - 2026-12-23
+
+- Central refeita como um mural de notas. Pesquisa, filtros, etiquetas e configurações ficam em uma barra lateral que desliza por cima, com F9.
+- Seis atmosferas, as mesmas do Entrelinhas: Claro, Escuro, Sépia Noturno, Carmim, Pride e Maré. Valem para todas as janelas e para as notas da área de trabalho.
+- Estilo **Atmosfera**, padrão das notas novas. As notas existentes não mudam, e quem já tinha escolhido estilo ou cor próprios continua com eles.
+- Aparência sincronizada com o Entrelinhas por um arquivo em comum, com oferta de importar na primeira abertura e depois da atualização.
+- Seta em cada nota para levá-la ao Entrelinhas. A confirmação só aparece quando o documento foi mesmo aberto, e a nota continua aqui.
+- Textos vindos do Entrelinhas têm limite de 1.200 caracteres. Acima dele, são recusados com um aviso, nunca cortados.
+- Configurações e apresentação inicial redesenhadas.
+- Cursor em bloco ou fino, à escolha.
+
 ## 0.1.2 - 2026-12-23
 
 - Opção **Encerrar o aplicativo** no indicador da barra superior. O texto em edição é salvo antes, e as notas voltam quando o aplicativo é aberto de novo ou inicia com o sistema.
