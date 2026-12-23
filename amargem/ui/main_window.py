@@ -908,11 +908,14 @@ class MainWindow(Adw.ApplicationWindow):
             self.lookup_action("sort").set_state(GLib.Variant("s", self.config["sort"]))
             self.refresh()
 
-    def _on_close(self, _window: Gtk.Window) -> bool:
-        self._closed = True
+    def remember_size(self) -> None:
         width, height = self.get_default_size()
         if not self.is_maximized():
             self.config.update({"window_width": width, "window_height": height})
+
+    def _on_close(self, _window: Gtk.Window) -> bool:
+        self._closed = True
+        self.remember_size()
         for handler in self._handlers:
             self.notebook.disconnect(handler)
         self._stop_config()

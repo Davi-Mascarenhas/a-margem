@@ -111,6 +111,7 @@ class Application(Adw.Application):
             open_note=self.open_note,
             list_windows=self._describe_windows,
             shell_changed=self._shell_changed,
+            quit_app=self.quit_safely,
         )
         if self.get_dbus_connection():
             self.service.export(self.get_dbus_connection())
@@ -164,6 +165,8 @@ class Application(Adw.Application):
             self.open_central()
             self.central.warn_unsaved()
             return
+        if self.central:
+            self.central.remember_size()
         self.quit()
 
     # Linha de comando

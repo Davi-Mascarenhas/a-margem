@@ -45,6 +45,7 @@ INTROSPECTION = f"""
     <method name="SetNotesVisible"><arg name="visible" type="b" direction="in"/></method>
     <method name="ToggleNotesVisible"><arg name="visible" type="b" direction="out"/></method>
     <method name="OpenCentral"/>
+    <method name="Quit"/>
     <method name="OpenNote"><arg name="id" type="s" direction="in"/></method>
     <method name="CreateNoteFromClipboard"><arg name="text" type="s" direction="in"/><arg name="id" type="s" direction="out"/></method>
     <method name="CreateNoteFromExternal">
@@ -104,12 +105,14 @@ class Service:
         open_note: Callable[[str], None],
         list_windows: Callable[[], dict[str, Any]],
         shell_changed: Callable[[bool], None],
+        quit_app: Callable[[], None],
     ):
         self.notebook = notebook
         self.open_central = open_central
         self.open_note = open_note
         self.list_windows = list_windows
         self.shell_changed = shell_changed
+        self.quit_app = quit_app
         self.connection: Gio.DBusConnection | None = None
         self.shell_sender = ""
         self.shell_info: dict[str, Any] = {}
@@ -268,6 +271,14 @@ class Service:
 
     def _do_OpenCentral(self) -> None:
         self.open_central()
+
+    def _do_Quit(self) -> None:
+        # Só depois desta resposta: encerrar fecha a conexão por onde ela segue.
+        GLib.idle_add(self._quit)
+
+    def _quit(self) -> bool:
+        self.quit_app()
+        return GLib.SOURCE_REMOVE
 
     def _do_OpenNote(self, note_id: str) -> None:
         self.notebook.get(note_id)
