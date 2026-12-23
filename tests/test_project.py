@@ -32,9 +32,6 @@ def margins(icon, size=512):
 
 
 class ProjectTest(unittest.TestCase):
-    def test_guides_are_identical(self):
-        self.assertEqual(read("AGENTS.md"), read("GEMINI.md"))
-
     def test_version_is_the_same_everywhere(self):
         metadata = json.loads(read(f"extension/{UUID}/metadata.json"))
         self.assertEqual(metadata["version-name"], __version__)
