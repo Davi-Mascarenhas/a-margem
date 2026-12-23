@@ -75,7 +75,7 @@ Os testes de interface precisam de um monitor, mas não abrem janelas. A extens�
 
 - A mesma identidade do Entrelinhas: seis atmosferas, com as cores de lá em `atmosphere.py`. Nada de cor fixa na interface; use as variáveis de `ui/looks.py`.
 - A tela inicial é o mural. Pesquisa, filtros, etiquetas e configurações ficam na barra lateral, fechada por padrão, que desliza por cima sem mover as notas.
-- A barra de título leva só o nome e os controles da janela. Os botões do mural ficam na faixa abaixo dela, e as configurações seguem a organização das do Entrelinhas.
+- A barra de título leva só o nome e os controles da janela. Os botões do mural ficam na faixa abaixo dela, e as configurações são a mesma caixa do Entrelinhas: fixa sobre a janela desfocada, com as medidas de lá em `ui/style.css` e as peças em `ui/setting_rows.py`.
 - Notas novas usam o estilo Atmosfera. Uma nota existente só muda de aparência a pedido do usuário.
 - Títulos e frases de abertura com serifa; o resto com a fonte do sistema.
 - Botão de envio: só a seta em repouso; nome e cor de destaque no ponteiro e no foco de teclado. Sucesso só depois de confirmado.
@@ -117,7 +117,8 @@ Versionamento semântico. O número fica em `amargem/__init__.py` e se repete em
 - Tudo o que `enable()` cria precisa ser desfeito em `disable()`.
 - O Shell desliga as extensões ao bloquear a tela. O aplicativo escuta `org.gnome.Shell.ScreenShield` e só recorre às janelas se a extensão não voltar depois do desbloqueio.
 - `org.gnome.Shell.Extensions` é um serviço auxiliar iniciado sob demanda. Consulte primeiro `/org/gnome/Shell`, do próprio Shell, que está sempre no ar.
-- Diálogos embutidos encolhem com a central. Conteúdo maior usa `AuxiliaryWindow`, em `ui/modal.py`; alertas curtos continuam nativos.
+- Diálogos embutidos encolhem com a central. Conteúdo maior usa `AuxiliaryWindow`, em `ui/modal.py`; alertas curtos continuam nativos. As configurações são a exceção: ficam embutidas e se adaptam à menor largura da central.
+- Com um diálogo embutido aberto, os atalhos da janela não chegam a ela e fechar a janela fecha só o diálogo.
 - Para soltar o que uma janela conectou, use `unrealize`: `destroy` só chega quando mais nada a referencia.
 - Declare em `metadata.json` só as versões do Shell testadas.
 
