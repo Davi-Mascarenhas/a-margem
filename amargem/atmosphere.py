@@ -7,6 +7,9 @@ from .palette import MINIMUM_CONTRAST, contrast, mix
 
 SPECTRUM = ("#F0647B", "#F5A052", "#EFD052", "#63C58C", "#60A9E9", "#B18AED")
 SYSTEM = "system"
+# Sombra das caixas que flutuam sobre a janela.
+LIFTS = {"light": "#262D2426", "dark": "#00000088", "sepia": "#17130F99", "carmine": "#12080C99",
+         "pride": "#100B1799", "tide": "#25434B26"}
 
 
 @dataclass(frozen=True)
@@ -30,6 +33,10 @@ class Atmosphere:
     def mural(self) -> str:
         """Canto mais fechado do degradê que fica atrás das notas."""
         return mix(self.sidebar, self.bg, 0.4)
+
+    @property
+    def lift(self) -> str:
+        return LIFTS[self.name]
 
     @property
     def glow(self) -> float:

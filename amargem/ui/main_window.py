@@ -806,6 +806,8 @@ class MainWindow(Adw.ApplicationWindow):
             self._panel.grab_focus()
 
     def _on_key(self, _controller, value: int, _code: int, state: Gdk.ModifierType) -> bool:
+        if self.get_visible_dialog():
+            return False
         if value == Gdk.KEY_Escape and self.selecting:
             self.stop_selecting()
             return True
@@ -883,17 +885,19 @@ class MainWindow(Adw.ApplicationWindow):
         dialog.present(self)
 
     def open_preferences(self, page: str = "") -> None:
-        from .preferences import PreferencesWindow
+        from .preferences import PreferencesDialog
 
         if self._preferences is None:
-            self._preferences = PreferencesWindow(self)
-            self._preferences.connect("unrealize", self._preferences_closed)
+            self._preferences = PreferencesDialog(self)
+            self._preferences.connect("closed", self._preferences_closed)
+            self._toolbar.add_css_class("behind")
+            self._preferences.present(self)
         if page:
             self._preferences.show_page(page)
-        self._preferences.present()
 
-    def _preferences_closed(self, _window: Gtk.Window) -> None:
+    def _preferences_closed(self, _dialog: Adw.Dialog) -> None:
         self._preferences = None
+        self._toolbar.remove_css_class("behind")
 
     def _show_onboarding(self, invite: bool) -> bool:
         from .onboarding import OnboardingWindow

@@ -9,6 +9,7 @@ from .. import __version__, entrelinhas, shell
 from ..atmosphere import resolve
 from ..i18n import _
 from ..sync import SyncError, to_local
+from .setting_rows import SwitchRow
 
 if TYPE_CHECKING:
     from ..app import Application
@@ -58,16 +59,13 @@ def set_sync(app: "Application", imported: dict[str, Any] | None, warn: Callable
     return True
 
 
-class SyncRow(Adw.ActionRow):
+class SyncRow(SwitchRow):
     """Liga e desliga nos dois aplicativos; a mudança também pode vir do outro lado."""
 
-    def __init__(self, app: "Application", warn: Callable[[str], None], owner: Gtk.Window):
-        super().__init__(title=_("Sincronizar com o Entrelinhas"), subtitle_lines=4)
+    def __init__(self, app: "Application", warn: Callable[[str], None], owner: Gtk.Widget):
+        super().__init__(_("Sincronizar com o Entrelinhas"))
         self._app, self._warn = app, warn
-        self.switch = Gtk.Switch(valign=Gtk.Align.CENTER)
         self._handler = self.switch.connect("notify::active", self._toggled)
-        self.add_suffix(self.switch)
-        self.set_activatable_widget(self.switch)
         self._show()
         stop = app.sync.connect(self._show)
         owner.connect("unrealize", lambda _window: stop())

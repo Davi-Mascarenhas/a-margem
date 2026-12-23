@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk
 
 from .. import APP_ID, APP_NAME, REPOSITORY, __version__, autostart, entrelinhas, exchange, shell
 from ..atmosphere import SYSTEM
@@ -17,8 +17,10 @@ from . import dialogs
 from .appearance import COLOR_HINTS, FONT_LABELS
 from .atmospheres import FOLLOW_SYSTEM, FOLLOW_SYSTEM_HINT, AtmospherePicker, follow_system
 from .integration import ExtensionRow, SyncRow, import_look, sync_status
-from .modal import AuxiliaryWindow
 from .pickers import ColorPicker
+from .setting_rows import (
+    SettingRow, SettingsPage, SwitchRow, boxed_select, group, shortcut_box, slider,
+)
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -94,25 +96,14 @@ class ShortcutDialog(Adw.AlertDialog):
         self.close()
 
 
-def poetic_heading(title: str, text: str = "") -> Gtk.Widget:
-    line = Gtk.Overlay(child=Gtk.Label(
-        label=title, xalign=0, wrap=True, css_classes=["serif-title", "title-1", "poetic"]))
-    line.add_overlay(Gtk.Box(css_classes=["poetic-line"], halign=Gtk.Align.END,
-                             valign=Gtk.Align.END, can_target=False))
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
-    box.append(line)
-    if text:
-        box.append(Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["dim-label"]))
-    return box
-
-
-class PreferencesWindow(AuxiliaryWindow):
-    """Categorias ao lado, como no Entrelinhas; em janelas estreitas, uma de cada vez."""
+class PreferencesDialog(Adw.Dialog):
+    """A caixa de configurações do Entrelinhas: fixa sobre a janela, com as categorias ao lado."""
 
     def __init__(self, central: "MainWindow"):
-        # Sem bloqueio: as notas em janelas continuam editáveis com as configurações abertas.
-        super().__init__(central, modal=False, title=_("Configurações"), default_width=800,
-                         default_height=590, width_request=400, height_request=360)
+        super().__init__(
+            title=_("Configurações"), content_width=780, content_height=550,
+            width_request=340,
+            height_request=240, presentation_mode=Adw.DialogPresentationMode.FLOATING, css_classes=["settings"])
         self.central = central
         self.app, self.config, self.notebook = central.app, central.config, central.notebook
         self._build()
@@ -123,171 +114,187 @@ class PreferencesWindow(AuxiliaryWindow):
 
     def _build(self) -> None:
         self._stack = Gtk.Stack(
-            transition_type=Gtk.StackTransitionType.CROSSFADE,
+            transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True,
             transition_duration=120 if self.config["animations"] else 0,
         )
-        self._categories = Gtk.ListBox(margin_top=14, margin_bottom=14)
+        self._categories = Gtk.ListBox()
+        self._names: list[Gtk.Label] = []
+        self._categories.update_property(
+            [Gtk.AccessibleProperty.LABEL], [_("Categorias de configurações")])
         self._categories.connect("row-selected", self._category_selected)
-        self._categories.connect("row-activated", lambda *_args: self._split.set_show_content(True))
-        sidebar = Gtk.ScrolledWindow(child=self._categories, css_classes=["drawer"],
-                                     hscrollbar_policy=Gtk.PolicyType.NEVER)
+        navigation = Gtk.ScrolledWindow(
+            child=self._categories, css_classes=["settings-nav"], width_request=165,
+            hscrollbar_policy=Gtk.PolicyType.NEVER)
+        close = Gtk.Button(icon_name="window-close-symbolic", css_classes=["flat"],
+                           tooltip_text=_("Fechar"))
+        close.connect("clicked", lambda _button: self.close())
+        header = Gtk.Box(css_classes=["settings-header"])
+        header.append(Gtk.Label(label=self.get_title(), xalign=0, hexpand=True))
+        header.append(close)
         self._toasts = Adw.ToastOverlay(child=self._stack)
-        self._content = Adw.NavigationPage(title=self.get_title(), child=self._toasts)
-        self._split = Adw.NavigationSplitView(
-            sidebar=Adw.NavigationPage(title=self.get_title(), child=sidebar),
-            content=self._content, show_content=True,
-            min_sidebar_width=184, max_sidebar_width=184,
-        )
-        back = Gtk.Button(icon_name="go-previous-symbolic", css_classes=["flat"], visible=False,
-                          tooltip_text=_("Categorias"))
-        back.connect("clicked", lambda _button: self._split.set_show_content(False))
-        # Um cabeçalho só, por cima das duas colunas.
-        header = Adw.HeaderBar(show_title=False, css_classes=["settings-bar"])
-        header.pack_start(back)
-        header.pack_start(Gtk.Label(label=self.get_title(), css_classes=["brand"], margin_start=8))
-        view = Adw.ToolbarView(content=self._split, css_classes=["settings-view"])
-        view.add_top_bar(header)
-        self.set_content(view)
-
-        def show_back(*_args: object) -> None:
-            back.set_visible(self._split.get_collapsed() and self._split.get_show_content())
-
-        self._split.connect("notify::collapsed", show_back)
-        self._split.connect("notify::show-content", show_back)
-        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 640sp"))
-        narrow.add_setter(self._split, "collapsed", True)
+        columns = Gtk.Box(vexpand=True)
+        columns.append(navigation)
+        columns.append(self._toasts)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(header)
+        box.append(columns)
+        self.set_child(box)
+        outside = Gtk.GestureClick(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        outside.connect("released", self._clicked)
+        self.add_controller(outside)
+        # Com um diálogo aberto, os atalhos da janela não chegam a ela.
+        shortcuts = Gtk.ShortcutController()
+        shortcuts.add_shortcut(Gtk.Shortcut.new(
+            Gtk.ShortcutTrigger.parse_string("<Control>w"),
+            Gtk.CallbackAction.new(lambda *_args: self.close() or True)))
+        self.add_controller(shortcuts)
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 640px"))
+        narrow.add_setter(navigation, "width-request", 145)
+        narrow.connect("apply", lambda _b: self._narrow(True))
+        narrow.connect("unapply", lambda _b: self._narrow(False))
         self.add_breakpoint(narrow)
+        # No menor tamanho da janela, só os ícones deixam espaço para o conteúdo.
+        compact = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 440px"))
+        compact.add_setter(navigation, "width-request", 0)
+        compact.connect("apply", lambda _b: (self._narrow(True), self._compact(True)))
+        compact.connect("unapply", lambda _b: (self._narrow(False), self._compact(False)))
+        self.add_breakpoint(compact)
 
-    def _add(self, page: Adw.PreferencesPage) -> None:
+    def _narrow(self, narrow: bool) -> None:
+        (self.add_css_class if narrow else self.remove_css_class)("narrow")
+        pending = [self._stack]
+        while pending:
+            widget = pending.pop()
+            if isinstance(widget, SettingRow):
+                widget.stack(narrow)
+                continue
+            child = widget.get_first_child()
+            while child:
+                pending.append(child)
+                child = child.get_next_sibling()
+
+    def _compact(self, compact: bool) -> None:
+        (self.add_css_class if compact else self.remove_css_class)("compact")
+        for label in self._names:
+            label.set_visible(not compact)
+
+    def _clicked(self, _gesture: Gtk.GestureClick, _times: int, x: float, y: float) -> None:
+        """Clicar no fundo escurecido fecha a caixa."""
+        inside, area = self.get_child().compute_bounds(self)
+        if inside and not area.contains_point(Graphene.Point().init(x, y)):
+            self.close()
+
+    def _add(self, page: SettingsPage) -> None:
         self._stack.add_named(page, page.get_name())
-        label = Gtk.Box(spacing=9, margin_end=6)
-        label.append(Gtk.Box(css_classes=["nav-mark"]))
-        label.append(Gtk.Image(icon_name=page.get_icon_name()))
-        label.append(Gtk.Label(label=page.get_title(), xalign=0, hexpand=True))
-        self._categories.append(Gtk.ListBoxRow(child=label, name=page.get_name()))
+        label = Gtk.Box(spacing=9)
+        label.append(Gtk.Image(icon_name=page.icon))
+        name = Gtk.Label(label=page.title, xalign=0, hexpand=True, wrap=True)
+        label.append(name)
+        self._names.append(name)
+        row = Gtk.ListBoxRow(child=label, name=page.get_name(), tooltip_text=page.title)
+        row.update_property([Gtk.AccessibleProperty.LABEL], [page.title])
+        self._categories.append(row)
 
     def _category_selected(self, _list: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
         if row:
             self._stack.set_visible_child_name(row.get_name())
-            self._content.set_title(self._stack.get_visible_child().get_title())
 
     def show_page(self, name: str) -> None:
         index = 0
         while row := self._categories.get_row_at_index(index):
             if row.get_name() == name:
                 self._categories.select_row(row)
-                self._split.set_show_content(True)
+                self.set_focus(row)
             index += 1
 
     # Peças
-
-    @staticmethod
-    def _page(name: str, title: str, icon: str, *groups: Adw.PreferencesGroup, heading: str = "",
-              text: str = "") -> Adw.PreferencesPage:
-        page = Adw.PreferencesPage(name=name, title=title, icon_name=icon)
-        if heading:
-            top = Adw.PreferencesGroup()
-            top.add(poetic_heading(heading, text))
-            page.add(top)
-        for group in groups:
-            page.add(group)
-        return page
-
-    @staticmethod
-    def _group(title: str, *rows: Gtk.Widget, description: str = "") -> Adw.PreferencesGroup:
-        group = Adw.PreferencesGroup(title=title, description=description)
-        for row in rows:
-            group.add(row)
-        return group
 
     def _follow(self, name: str, show: Callable[[], object]) -> None:
         """A central, os atalhos e o Entrelinhas também mudam opções com esta janela aberta."""
         stop = self.config.connect(lambda changed: changed == name and show())
         self.connect("unrealize", lambda _window: stop())
 
-    def _switch(self, name: str, title: str, subtitle: str = "") -> Adw.SwitchRow:
-        row = Adw.SwitchRow(title=title, subtitle=subtitle, active=self.config[name])
-        row.connect("notify::active", lambda row, _p: self.config.update({name: row.get_active()}))
+    def _switch(self, name: str, title: str, subtitle: str = "") -> SwitchRow:
+        row = SwitchRow(title, subtitle, self.config[name])
+        row.switch.connect("notify::active", lambda switch, _p: self.config.update(
+            {name: switch.get_active()}))
         self._follow(name, lambda: row.set_active(self.config[name]))
         return row
 
     def _choice(self, name: str, title: str, options: dict[str, str],
-                subtitle: str = "") -> Adw.ComboRow:
+                subtitle: str = "") -> SettingRow:
         keys = list(options)
-        row = Adw.ComboRow(title=title, subtitle=subtitle,
-                           model=Gtk.StringList.new(list(options.values())))
-        row.set_selected(keys.index(self.config[name]) if self.config[name] in keys else 0)
-        row.connect("notify::selected", lambda row, _p: self.config.update(
-            {name: keys[row.get_selected()]}))
-        self._follow(name, lambda: row.set_selected(keys.index(self.config[name])))
-        return row
+        select = boxed_select(list(options.values()))
+        select.set_selected(keys.index(self.config[name]) if self.config[name] in keys else 0)
+        select.connect("notify::selected", lambda select, _p: self.config.update(
+            {name: keys[select.get_selected()]}))
+        self._follow(name, lambda: select.set_selected(keys.index(self.config[name])))
+        return SettingRow(title, subtitle, select)
 
-    def _number(self, name: str, title: str, low: float, high: float,
-                subtitle: str = "") -> Adw.SpinRow:
-        row = Adw.SpinRow.new_with_range(low, high, 1)
-        row.set_title(title)
-        row.set_subtitle(subtitle)
-        row.set_value(self.config[name])
-        row.connect("notify::value", lambda row, _p: self.config.update({name: row.get_value()}))
-        self._follow(name, lambda: row.set_value(self.config[name]))
+    def _range(self, name: str, title: str, low: int, high: int, unit: str, *, step: int = 1,
+               scale: int = 1) -> SettingRow:
+        """`scale` converte frações guardadas, como a opacidade, para a unidade mostrada."""
+        control = slider(low, high, step)
+        row = SettingRow(title, " ", control)
+
+        def show() -> None:
+            value = round(self.config[name] * scale)
+            row.set_subtitle(f"{value}{unit}")
+            if round(control.get_value()) != value:
+                control.set_value(value)
+
+        def store(_control: Gtk.Scale) -> None:
+            value = round(control.get_value())
+            self.config.update({name: value if scale == 1 else value / scale})
+
+        show()
+        control.connect("value-changed", store)
+        self._follow(name, show)
         return row
 
     @staticmethod
     def _button_row(title: str, subtitle: str, label: str, callback: Callable[[], None],
-                    *classes: str) -> Adw.ActionRow:
-        row = Adw.ActionRow(title=title, subtitle=subtitle)
-        button = Gtk.Button(label=label, valign=Gtk.Align.CENTER, css_classes=list(classes))
+                    *classes: str) -> SettingRow:
+        button = Gtk.Button(label=label, css_classes=["boxed", *classes])
         button.connect("clicked", lambda _button: callback())
-        row.add_suffix(button)
-        row.set_activatable_widget(button)
-        return row
+        return SettingRow(title, subtitle, button)
 
-    def _link_row(self, title: str, subtitle: str, url: str) -> Adw.ActionRow:
-        row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
-        row.add_suffix(Gtk.Image(icon_name="adw-external-link-symbolic"))
-        row.connect("activated", lambda _row: self._open(url))
-        return row
+    def _link_row(self, title: str, subtitle: str, url: str) -> SettingRow:
+        button = Gtk.Button(icon_name="adw-external-link-symbolic", css_classes=["boxed"],
+                            tooltip_text=_("Abrir no navegador"))
+        button.connect("clicked", lambda _button: self._open(url))
+        return SettingRow(title, subtitle, button)
 
     def _open(self, url: str) -> None:
-        Gtk.UriLauncher.new(url).launch(self, None, None)
+        Gtk.UriLauncher.new(url).launch(self.get_root(), None, None)
 
     def toast(self, message: str) -> None:
         self._toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=4))
 
     # Notas e fonte
 
-    def _notes(self) -> Adw.PreferencesPage:
-        opacity = Gtk.Scale.new_with_range(
-            Gtk.Orientation.HORIZONTAL, round(MIN_OPACITY * 100), 100, 5)
-        opacity.set_value(self.config["default_opacity"] * 100)
-        opacity.set_size_request(170, -1)
-        opacity.set_draw_value(True)
-        opacity.set_value_pos(Gtk.PositionType.LEFT)
-        opacity.set_format_value_func(lambda _scale, value: f"{round(value)}%")
-        opacity.connect("value-changed", lambda scale: self.config.update(
-            {"default_opacity": scale.get_value() / 100}))
-        opacity_row = Adw.ActionRow(title=_("Opacidade"))
-        opacity_row.add_suffix(opacity)
-        return self._page(
+    def _notes(self) -> SettingsPage:
+        return SettingsPage(
             "notes", _("Notas & Fonte"), "document-edit-symbolic",
-            self._group(
+            group(
                 _("Aparência das novas notas"),
                 self._choice("default_style", _("Estilo"), {s: STYLE_LABELS[s] for s in STYLES}),
                 self._color_row(),
                 self._switch("rotate_colors", _("Alternar cores"),
                              _("Cada nota nova recebe a próxima cor da paleta")),
-                opacity_row,
+                self._range("default_opacity", _("Opacidade"), round(MIN_OPACITY * 100), 100, "%",
+                            step=5, scale=100),
                 description=_("As notas existentes não mudam."),
             ),
-            self._group(
+            group(
                 _("Texto"),
                 self._choice("default_font", _("Fonte"), {f: FONT_LABELS[f] for f in FONTS}),
-                self._number("default_font_size", _("Tamanho"), MIN_FONT, MAX_FONT),
+                self._range("default_font_size", _("Tamanho"), MIN_FONT, MAX_FONT, " px"),
                 self._choice("cursor", _("Cursor"),
                              {"thin": _("Linha fina"), "block": _("Bloco")},
                              _("Nas notas com o estilo Atmosfera")),
             ),
-            self._group(
+            group(
                 _("Ao criar"),
                 self._choice("default_kind", _("Tipo"), {k: KIND_LABELS[k] for k in KINDS}),
                 self._choice("default_mode", _("Onde aparecem"),
@@ -300,63 +307,58 @@ class PreferencesWindow(AuxiliaryWindow):
 
     # Atalhos
 
-    def _shortcuts(self) -> Adw.PreferencesPage:
-        return self._page(
+    def _shortcuts(self) -> SettingsPage:
+        return SettingsPage(
             "shortcuts", _("Atalhos"), "input-keyboard-symbolic", self._shortcut_group(),
-            self._group(_("Nas janelas"), *(
+            group(_("Nas janelas"), *(
                 self._shortcut_row(title, keys) for title, keys in WINDOW_SHORTCUTS)),
             heading=_("Sem tirar as mãos do teclado."),
         )
 
-    def _set_autostart(self, row: Adw.SwitchRow, _property: object) -> None:
+    def _set_autostart(self, switch: Gtk.Switch, _property: object) -> None:
         try:
-            autostart.set_enabled(row.get_active())
+            autostart.set_enabled(switch.get_active())
         except OSError:
             self.toast(_("Não foi possível alterar o início automático."))
 
-    def _template_group(self) -> list[Adw.PreferencesGroup]:
+    def _template_group(self) -> list[Gtk.Box]:
         templates = self.notebook.storage.templates()
         if not templates:
             return []
-        group = self._group(_("Seus modelos"))
+        box = group(_("Seus modelos"))
         for template in templates:
-            row = Adw.ActionRow(title=GLib.markup_escape_text(template["name"]),
-                                subtitle=KIND_LABELS[template["kind"]])
-            remove = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["flat"],
-                                valign=Gtk.Align.CENTER, tooltip_text=_("Excluir modelo"))
-            remove.connect("clicked", self._remove_template, group, row, template["id"])
-            row.add_suffix(remove)
-            group.add(row)
-        return [group]
+            remove = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["boxed"],
+                                tooltip_text=_("Excluir modelo"))
+            row = SettingRow(template["name"], KIND_LABELS[template["kind"]], remove)
+            remove.connect("clicked", self._remove_template, box, row, template["id"])
+            box.append(row)
+        return [box]
 
-    def _remove_template(self, _button: Gtk.Button, group: Adw.PreferencesGroup,
-                         row: Adw.ActionRow, template_id: str) -> None:
+    def _remove_template(self, _button: Gtk.Button, box: Gtk.Box,
+                         row: SettingRow, template_id: str) -> None:
         self.notebook.storage.delete_template(template_id)
-        group.remove(row)
-        group.set_visible(bool(self.notebook.storage.templates()))
+        box.remove(row)
+        box.set_visible(bool(self.notebook.storage.templates()))
         self.central.queue_refresh()
 
     @staticmethod
-    def _shortcut_row(title: str, keys: str) -> Adw.ActionRow:
-        row = Adw.ActionRow(title=title)
-        row.add_suffix(Gtk.Label(label=keys, css_classes=["dim-label"]))
-        return row
+    def _shortcut_row(title: str, keys: str) -> SettingRow:
+        return SettingRow(title, control=Gtk.Label(label=keys, css_classes=["keys"]))
 
-    def _shortcut_group(self) -> Adw.PreferencesGroup:
+    def _shortcut_group(self) -> Gtk.Box:
         settings = shell.shortcut_settings()
         if settings is None:
-            return self._group(_("Atalhos globais"), Adw.ActionRow(
-                title=_("Disponíveis com a extensão do GNOME"),
-                subtitle=_("No Wayland, só o GNOME Shell pode registrar atalhos em todo o "
-                           "sistema."), subtitle_lines=3,
+            return group(_("Atalhos globais"), SettingRow(
+                _("Disponíveis com a extensão do GNOME"),
+                _("No Wayland, só o GNOME Shell pode registrar atalhos em todo o "
+                  "sistema."),
             ))
-        group = self._group(_("Atalhos globais"),
-                            description=_("Funcionam em qualquer aplicativo."))
-        for key, title in GLOBAL_SHORTCUTS:
-            group.add(self._global_shortcut(settings, key, title))
-        return group
+        return group(
+            _("Atalhos globais"),
+            *(self._global_shortcut(settings, key, title) for key, title in GLOBAL_SHORTCUTS),
+            description=_("Funcionam em qualquer aplicativo."))
 
-    def _global_shortcut(self, settings: Gio.Settings, key: str, title: str) -> Adw.ActionRow:
+    def _global_shortcut(self, settings: Gio.Settings, key: str, title: str) -> SettingRow:
         def current() -> str:
             return next(iter(settings.get_strv(key)), "")
 
@@ -368,30 +370,25 @@ class PreferencesWindow(AuxiliaryWindow):
             settings.set_strv(key, [accelerator] if accelerator else [])
             button.set_label(accelerator_label(accelerator))
 
-        row = Adw.ActionRow(title=title)
-        button = Gtk.Button(label=accelerator_label(current()), valign=Gtk.Align.CENTER,
-                            css_classes=["flat"], tooltip_text=_("Alterar atalho"))
-        button.connect("clicked", lambda _b: ShortcutDialog(title, store).present(self))
-        row.add_suffix(button)
-        row.set_activatable_widget(button)
-        return row
+        button = shortcut_box(accelerator_label(current()),
+                              lambda: ShortcutDialog(title, store).present(self))
+        return SettingRow(title, control=button)
 
     # Aparência
 
-    def _appearance(self) -> Adw.PreferencesPage:
+    def _appearance(self) -> SettingsPage:
         style = Adw.StyleManager.get_default()
-        system = Adw.SwitchRow(title=FOLLOW_SYSTEM, subtitle=FOLLOW_SYSTEM_HINT,
-                               active=self.config["theme"] == SYSTEM)
-        system.connect("notify::active", lambda row, _p: follow_system(
-            self.config, style.get_dark(), row.get_active()))
+        system = SwitchRow(FOLLOW_SYSTEM, FOLLOW_SYSTEM_HINT, self.config["theme"] == SYSTEM)
+        system.switch.connect("notify::active", lambda switch, _p: follow_system(
+            self.config, style.get_dark(), switch.get_active()))
         self._follow("theme", lambda: system.set_active(self.config["theme"] == SYSTEM))
-        atmospheres = Adw.PreferencesGroup()
-        atmospheres.add(AtmospherePicker(self.config, self))
-        return self._page(
+        atmospheres = AtmospherePicker(self.config, self)
+        atmospheres.set_column_spacing(12)
+        atmospheres.set_row_spacing(12)
+        return SettingsPage(
             "appearance", _("Aparência"), "applications-graphics-symbolic", atmospheres,
-            self._group("", system, *self._sync_summary()),
-            self._group(
-                "",
+            group(
+                _("Interface"), system, *self._sync_summary(),
                 self._switch("animations", _("Animações"), _("Transições curtas nas notas")),
                 self._switch("blur", _("Desfoque no estilo Vidro"),
                              _("Desligue em computadores com vídeo mais simples")),
@@ -401,19 +398,16 @@ class PreferencesWindow(AuxiliaryWindow):
                    "Entrelinhas."),
         )
 
-    def _sync_summary(self) -> list[Adw.ActionRow]:
+    def _sync_summary(self) -> list[SettingRow]:
         if not entrelinhas.detect():
             return []
-        row = Adw.ActionRow(title=_("Sincronização com o Entrelinhas"), subtitle_lines=3,
-                            activatable=True)
-        badge = Gtk.Label(css_classes=["badge"], valign=Gtk.Align.CENTER)
-        row.add_suffix(badge)
-        row.connect("activated", lambda _row: self.show_page("entrelinhas"))
+        badge = Gtk.Button(css_classes=["boxed"], tooltip_text=_("Ver a sincronização"))
+        badge.connect("clicked", lambda _button: self.show_page("entrelinhas"))
+        row = SettingRow(_("Sincronização com o Entrelinhas"), control=badge)
 
         def show() -> None:
             state, text = sync_status(self.app)
             badge.set_label(state)
-            (badge.add_css_class if self.app.sync.enabled else badge.remove_css_class)("on")
             row.set_subtitle(text)
 
         show()
@@ -421,36 +415,25 @@ class PreferencesWindow(AuxiliaryWindow):
         self.connect("unrealize", lambda _window: stop())
         return [row]
 
-    def _color_row(self) -> Adw.PreferencesRow:
-        hint = Gtk.Label(xalign=0, wrap=True, css_classes=["caption", "dim-label"])
+    def _color_row(self) -> SettingRow:
         colors = ColorPicker(lambda color: self.config.update({"default_color": color}))
-        colors.set_valign(Gtk.Align.CENTER)
+        row = SettingRow(_("Cor inicial"), control=colors)
 
         def show(name: str) -> None:
             if name in ("default_color", "default_style"):
                 style = self.config["default_style"]
                 colors.select(self.config["default_color"])
                 colors.set_style(style)
-                hint.set_label(COLOR_HINTS.get(style, ""))
-                hint.set_visible(style in COLOR_HINTS)
+                row.set_subtitle(COLOR_HINTS.get(style, ""))
 
         show("default_color")
         stop = self.config.connect(show)
         self.connect("unrealize", lambda _window: stop())
-        row = Adw.PreferencesRow(title=_("Cor inicial"), activatable=False)
-        labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True,
-                         valign=Gtk.Align.CENTER)
-        labels.append(Gtk.Label(label=row.get_title(), xalign=0, wrap=True))
-        labels.append(hint)
-        box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8)
-        box.append(labels)
-        box.append(colors)
-        row.set_child(box)
         return row
 
     # Área de trabalho
 
-    def _desktop(self) -> Adw.PreferencesPage:
+    def _desktop(self) -> SettingsPage:
         monitors = {"": _("O do ponteiro")}
         available = self.central.get_display().get_monitors()
         for monitor in (available.get_item(i) for i in range(available.get_n_items())):
@@ -458,19 +441,19 @@ class PreferencesWindow(AuxiliaryWindow):
             monitors[connector] = f"{monitor.get_model() or _('Monitor')} ({connector})"
         saved = self.config["default_monitor"]
         monitors.setdefault(saved, _("{name} (desconectado)").format(name=saved))
-        start = Adw.SwitchRow(title=_("Iniciar com o sistema"), active=autostart.is_enabled(),
-                              subtitle=_("Notas e lembretes prontos ao entrar na sessão"))
-        start.connect("notify::active", self._set_autostart)
-        language = Adw.ActionRow(title=_("Idioma"), subtitle=_("Português (Brasil)"),
-                                 tooltip_text=_("Acompanha o sistema quando houver tradução."))
-        return self._page(
+        start = SwitchRow(_("Iniciar com o sistema"),
+                          _("Notas e lembretes prontos ao entrar na sessão"),
+                          autostart.is_enabled())
+        start.switch.connect("notify::active", self._set_autostart)
+        language = SettingRow(_("Idioma"), _("Português (Brasil)"))
+        language.set_tooltip_text(_("Acompanha o sistema quando houver tradução."))
+        # A linha da extensão é a mesma da apresentação e só funciona dentro de uma lista.
+        extension = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["bare"])
+        extension.append(ExtensionRow(self.app))
+        return SettingsPage(
             "desktop", _("Área de trabalho"), "video-display-symbolic",
-            self._group(
-                "", ExtensionRow(self.app), *self._indicator_row(),
-                description=_("A extensão mantém as notas sobre o papel de parede, abaixo das "
-                              "janelas. Sem ela, as notas abrem em janelas comuns."),
-            ),
-            self._group(
+            group("", extension, *self._indicator_row()),
+            group(
                 _("Posição"),
                 self._choice("default_monitor", _("Monitor das novas notas"), monitors),
                 self._choice("new_note_workspace", _("Espaços de trabalho"), {
@@ -479,18 +462,18 @@ class PreferencesWindow(AuxiliaryWindow):
                 self._switch("snap_to_notes", _("Alinhar às outras notas"),
                              _("Aproxima as bordas ao mover e redimensionar")),
                 self._switch("snap_to_grid", _("Ajustar a uma grade")),
-                self._number("grid_size", _("Tamanho da grade"), 8, 80, _("Em pixels")),
+                self._range("grid_size", _("Tamanho da grade"), 8, 80, " px"),
                 self._button_row(
                     _("Trazer notas para a tela"),
                     _("Reorganiza as que ficaram fora de vista"), _("Reorganizar"),
                     self._rearrange),
             ),
-            self._group(
+            group(
                 _("Privacidade"),
                 self._switch("notes_hidden", _("Modo apresentação"),
                              _("Oculta todas as notas até você desligar")),
             ),
-            self._group(
+            group(
                 _("Aplicativo"), start,
                 self._choice("close_behavior", _("Ao fechar a janela principal"), {
                     "background": _("Manter as notas ativas"), "quit": _("Encerrar o aplicativo"),
@@ -498,14 +481,16 @@ class PreferencesWindow(AuxiliaryWindow):
                 language,
             ),
             heading=_("À vista, sem atrapalhar."),
+            text=_("A extensão mantém as notas sobre o papel de parede, abaixo das janelas. Sem "
+                   "ela, as notas abrem em janelas comuns."),
         )
 
-    def _indicator_row(self) -> list[Adw.SwitchRow]:
+    def _indicator_row(self) -> list[SwitchRow]:
         settings = shell.shortcut_settings()
         if settings is None:
             return []
-        row = Adw.SwitchRow(title=_("Indicador na barra superior"))
-        settings.bind("show-indicator", row, "active", Gio.SettingsBindFlags.DEFAULT)
+        row = SwitchRow(_("Indicador na barra superior"))
+        settings.bind("show-indicator", row.switch, "active", Gio.SettingsBindFlags.DEFAULT)
         return [row]
 
     def _rearrange(self) -> None:
@@ -514,7 +499,7 @@ class PreferencesWindow(AuxiliaryWindow):
 
     # Entrelinhas
 
-    def _entrelinhas(self) -> Adw.PreferencesPage:
+    def _entrelinhas(self) -> SettingsPage:
         found = entrelinhas.detect()
         if found:
             rows: list[Gtk.Widget] = [SyncRow(self.app, self.toast, self)]
@@ -524,15 +509,15 @@ class PreferencesWindow(AuxiliaryWindow):
                     _("Copia uma vez o tema, a fonte, o tamanho e o cursor"),
                     _("Importar"), self._import_look))
             rows += [
-                Adw.ActionRow(
-                    title=_("Levar uma nota"), subtitle_lines=3,
-                    subtitle=_("Com a sincronização ligada, a seta de cada nota abre uma cópia no "
-                               "Entrelinhas. A nota continua aqui.")),
-                Adw.ActionRow(
-                    title=_("Continuar escrevendo"), subtitle_lines=3,
-                    subtitle=_("No menu de uma nota, “Continuar no Entrelinhas” cria um documento "
-                               "vinculado: o que mudar em um aparece no outro.")),
-                Adw.ActionRow(title=_("Instalado em"), subtitle=str(found.executable)),
+                SettingRow(
+                    _("Levar uma nota"),
+                    _("Com a sincronização ligada, a seta de cada nota abre uma cópia no "
+                      "Entrelinhas. A nota continua aqui.")),
+                SettingRow(
+                    _("Continuar escrevendo"),
+                    _("No menu de uma nota, “Continuar no Entrelinhas” cria um documento "
+                      "vinculado: o que mudar em um aparece no outro.")),
+                SettingRow(_("Instalado em"), str(found.executable)),
             ]
         else:
             rows = [self._link_row(
@@ -543,25 +528,25 @@ class PreferencesWindow(AuxiliaryWindow):
             info.get_id() == f"{APP_ID}.desktop"
             for info in Gio.AppInfo.get_recommended_for_type("text/markdown")
         )
-        return self._page(
+        return SettingsPage(
             "entrelinhas", "Entrelinhas", "a-margem-sync-symbolic",
-            self._group("", *rows),
-            self._group(
+            group("", *rows),
+            group(
                 _("Arquivos"),
-                Adw.ActionRow(
-                    title=_("Texto e Markdown"), subtitle_lines=3,
-                    subtitle=_("“Abrir com” no gerenciador de arquivos cria uma nota vinculada a "
-                               "um .txt ou .md.") if opens_files
+                SettingRow(
+                    _("Texto e Markdown"),
+                    _("“Abrir com” no gerenciador de arquivos cria uma nota vinculada a "
+                      "um .txt ou .md.") if opens_files
                     else _("“Abrir com” fica disponível depois de instalar o pacote.")),
-                Adw.ActionRow(
-                    title=_("Imagens"), subtitle_lines=2,
-                    subtitle=_("Arraste, cole ou escolha uma imagem em uma nota desse tipo.")),
+                SettingRow(
+                    _("Imagens"),
+                    _("Arraste, cole ou escolha uma imagem em uma nota desse tipo.")),
             ),
-            self._group(
+            group(
                 _("Outros programas"),
-                Adw.ActionRow(
-                    title=_("Linha de comando"), subtitle_lines=2, subtitle_selectable=True,
-                    subtitle="echo 'uma ideia' | a-margem --import-stdin"),
+                SettingRow(
+                    _("Linha de comando"), "echo 'uma ideia' | a-margem --import-stdin",
+                    selectable=True),
                 self._link_row(_("Documentação da integração"), _("Comandos e interface D-Bus"),
                                f"{REPOSITORY}/blob/main/docs/integracao-entrelinhas.md"),
             ),
@@ -576,15 +561,15 @@ class PreferencesWindow(AuxiliaryWindow):
 
     # Dados
 
-    def _data(self) -> Adw.PreferencesPage:
+    def _data(self) -> SettingsPage:
         self._trash_row = self._button_row(
-            _("Lixeira"), "", _("Esvaziar…"), self._empty_trash, "destructive-action")
+            _("Lixeira"), "", _("Esvaziar…"), self._empty_trash, "danger")
         self._show_trash()
         handler = self.notebook.connect("note-removed", lambda *_args: self._show_trash())
         self.connect("unrealize", lambda _window: self.notebook.disconnect(handler))
-        return self._page(
+        return SettingsPage(
             "data", _("Dados & Backup"), "drive-harddisk-symbolic",
-            self._group(
+            group(
                 _("Backup"),
                 self._button_row(_("Criar backup"), _("Notas, imagens, histórico e configurações"),
                                  _("Salvar…"), self._create_backup),
@@ -592,7 +577,7 @@ class PreferencesWindow(AuxiliaryWindow):
                                  _("Escolher…"), self._choose_backup),
                 description=_("Tudo fica neste computador. Nada é enviado para a internet."),
             ),
-            self._group(
+            group(
                 _("Importar e exportar"),
                 self._button_row(_("Importar"), _("Arquivos .txt, .md ou .json"), _("Escolher…"),
                                  self._import),
@@ -601,7 +586,7 @@ class PreferencesWindow(AuxiliaryWindow):
                 self._button_row(_("Exportar para uma pasta"), _("Um arquivo Markdown por nota"),
                                  _("Escolher…"), self._export_folder),
             ),
-            self._group("", self._trash_row),
+            group("", self._trash_row),
             heading=_("Suas palavras ficam com você."),
         )
 
@@ -696,30 +681,30 @@ class PreferencesWindow(AuxiliaryWindow):
             self.toast(ngettext("{count} arquivo criado", "{count} arquivos criados", len(files))
                        .format(count=len(files)))
 
-        dialog.select_folder(self, None, finished)
+        dialog.select_folder(self.get_root(), None, finished)
 
     # Sobre
 
-    def _about(self) -> Adw.PreferencesPage:
-        logo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=6)
-        logo.append(Gtk.Image(icon_name=APP_ID, pixel_size=96, halign=Gtk.Align.CENTER))
-        logo.append(Gtk.Label(label=APP_NAME, css_classes=["serif-title", "title-1"]))
-        logo.append(Gtk.Label(label=_("Pequenas anotações para grandes ideias."),
-                              css_classes=["dim-label"]))
-        return self._page(
-            "about", _("Sobre"), "help-about-symbolic",
-            self._group("", logo),
-            self._group(
-                "",
-                Adw.ActionRow(title=_("Versão"), subtitle=__version__, subtitle_selectable=True),
-                Adw.ActionRow(title=_("Desenvolvedor"), subtitle="Davi Mascarenhas"),
-                self._link_row(_("Licença"), "MIT", f"{REPOSITORY}/blob/main/LICENSE"),
-            ),
-            self._group(
+    def _about(self) -> SettingsPage:
+        about = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["about"])
+        for widget in (
+            Gtk.Image(icon_name=APP_ID, pixel_size=64),
+            Gtk.Label(label=APP_NAME, css_classes=["serif-title", "title-1"]),
+            Gtk.Label(label=_("Pequenas anotações para grandes ideias."), wrap=True),
+            Gtk.Label(label=_("Versão {version}").format(version=__version__), selectable=True,
+                      halign=Gtk.Align.CENTER, css_classes=["version-pill"]),
+            Gtk.Label(label=_("Por Davi Mascarenhas · Licença MIT"), css_classes=["small"]),
+        ):
+            about.append(widget)
+        return SettingsPage(
+            "about", _("Sobre"), "help-about-symbolic", about,
+            group(
                 "",
                 self._link_row(_("Repositório no GitHub"), REPOSITORY.removeprefix("https://"),
                                REPOSITORY),
-                self._link_row(_("Histórico de versões"), "", f"{REPOSITORY}/blob/main/CHANGELOG.md"),
+                self._link_row(_("Histórico de versões"), _("O que mudou em cada uma"),
+                               f"{REPOSITORY}/blob/main/CHANGELOG.md"),
+                self._link_row(_("Licença"), "MIT", f"{REPOSITORY}/blob/main/LICENSE"),
                 self._link_row(_("Relatar um problema"), _("Nenhuma nota é incluída no relato"),
                                f"{REPOSITORY}/issues/new"),
             ),

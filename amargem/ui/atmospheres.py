@@ -29,7 +29,7 @@ def _preview_classes() -> None:
 class AtmospherePicker(Gtk.FlowBox):
     """Acompanha a configuração: a escolha também pode vir do Entrelinhas."""
 
-    def __init__(self, config: Config, owner: Gtk.Window):
+    def __init__(self, config: Config, owner: Gtk.Widget):
         super().__init__(
             selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=2,
             max_children_per_line=3, column_spacing=8, row_spacing=8, hexpand=True)

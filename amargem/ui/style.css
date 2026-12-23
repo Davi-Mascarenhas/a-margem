@@ -106,7 +106,7 @@ flowboxchild { padding: 0; }
 banner > revealer > widget { background-color: var(--am-soft); color: var(--window-fg-color); border-bottom: 1px solid var(--am-border); }
 .central-bar, .central-bar:backdrop { min-height: 38px; padding: 0 4px; background: var(--headerbar-bg-color); border-bottom: 1px solid var(--am-border); box-shadow: none; }
 .central-bar > windowhandle > box { min-height: 38px; padding: 0 6px; }
-.central-bar .brand, .settings-bar .brand { font-weight: 600; font-size: 13.5px; }
+.central-bar .brand { font-weight: 600; font-size: 13.5px; }
 .mural-tools { padding: 7px 14px; min-height: 32px; }
 .mural-tools button { min-height: 30px; min-width: 30px; padding: 0; color: var(--am-muted); }
 .mural-tools button:hover, .mural-tools button.toggle:checked { color: var(--window-fg-color); }
@@ -176,18 +176,66 @@ row:selected .nav-mark { opacity: 1; }
 
 .extension-row { margin-left: 12px; margin-right: 12px; }
 
-/* Configurações: um cabeçalho, a lista de categorias e linhas soltas, como no Entrelinhas. */
-.settings-view { background-color: var(--am-surface); }
-.settings-bar, .settings-bar:backdrop { min-height: 46px; background: var(--am-surface); border-bottom: 1px solid var(--am-border); box-shadow: none; }
-.settings-view .drawer { background-color: var(--window-bg-color); }
-.settings-view .drawer list row { min-height: 36px; margin: 2px 0; font-size: 13px; }
-.settings-view preferencespage { background: none; }
-.settings-view preferencesgroup .heading { font-size: 13px; font-weight: 500; color: var(--am-muted); }
-.settings-view .boxed-list { background: none; box-shadow: none; border-radius: 0; }
-.settings-view .boxed-list > row { background: none; border-radius: 0; border-bottom: 1px solid var(--am-border); font-size: 13px; }
-.settings-view .boxed-list > row > box { margin-left: 2px; margin-right: 2px; }
-.settings-view .boxed-list > row.activatable:hover { background-color: var(--am-hover); }
-.settings-view .boxed-list > row .subtitle, .settings-view .boxed-list > row .caption { font-size: 12px; }
-.settings-view switch { padding: 3px; border-radius: 12px; background-color: color-mix(in srgb, var(--am-muted) 55%, var(--am-surface)); }
-.settings-view switch > slider { min-width: 13px; min-height: 13px; background-color: var(--am-surface); box-shadow: none; }
-.settings-view switch:checked { background-color: var(--accent-bg-color); }
+/* Configurações: as medidas, em pixels, são as da mesma caixa no Entrelinhas. */
+.behind { filter: blur(3px); }
+.settings { --dialog-bg-color: var(--am-surface); }
+.settings floating-sheet > dimming { background-color: #161b162b; }
+.settings floating-sheet > sheet {
+  background-color: var(--am-surface); border-radius: 16px; outline: 1px solid var(--am-border);
+  outline-offset: -1px; box-shadow: 0 20px 80px var(--am-lift);
+}
+.settings-header { padding: 17px 22px; border-bottom: 1px solid var(--am-border); }
+.settings-header label { font-size: 14px; font-weight: 500; }
+.settings-header button { min-width: 30px; min-height: 30px; padding: 0; border-radius: 6px; color: var(--am-muted); }
+.settings-nav { background-color: var(--window-bg-color); border-right: 1px solid var(--am-border); border-bottom-left-radius: 15px; }
+.settings-nav list { background: none; padding: 16px 10px; }
+.settings-nav row { min-height: 18px; padding: 10px 12px; margin-bottom: 4px; border-radius: 7px; font-size: 12px; color: var(--am-muted); }
+.settings-nav row:hover { background-color: var(--am-hover); color: var(--window-fg-color); }
+.settings-nav row:selected { background-color: var(--am-soft); background-image: linear-gradient(180deg, var(--am-spectrum)); background-size: 3px 100%; background-repeat: no-repeat; color: var(--accent-color); }
+.settings-content { padding: 29px 30px; font-size: 13px; }
+.settings .title-1 { letter-spacing: -0.7px; }
+.settings-content > .lead { margin-bottom: 6px; font-size: 13px; line-height: 1.25; color: var(--am-muted); }
+.settings-content > flowbox { margin-top: 18px; }
+.settings .group-title { margin: 28px 0 10px 0; font-size: 11px; font-weight: 500; color: var(--am-muted); }
+.settings .small { font-size: 11px; line-height: 1.2; color: var(--am-muted); }
+.settings .group-text { margin-bottom: 6px; }
+.setting-row { padding: 14px 0; border-bottom: 1px solid var(--am-border); }
+.settings .bare { background: none; border-bottom: 1px solid var(--am-border); }
+.settings .bare > row { padding: 0; background: none; }
+.settings .extension-row { margin: 0; }
+.settings .extension-row .caption { font-size: 11px; }
+.settings button.boxed, .settings .select > button {
+  padding: 8px 12px; min-height: 16px; border: 1px solid var(--am-border); border-radius: 7px;
+  background: var(--am-surface); box-shadow: none; font-size: 11px; font-weight: 400;
+}
+.settings button.boxed:hover, .settings .select > button:hover { background-color: var(--am-hover); }
+.settings button.boxed.image-button { min-width: 16px; padding: 8px; color: var(--am-muted); }
+.settings button.boxed.danger { color: var(--error-color); }
+.settings button.boxed.shortcut { min-width: 112px; padding: 9px 14px; border-radius: 8px; background-color: var(--window-bg-color); }
+.settings button.boxed.shortcut:hover { background-color: var(--am-hover); }
+.settings .select { min-width: 88px; }
+.settings .select > button arrow { color: var(--am-muted); }
+.settings .select > popover > contents { padding: 5px; border-radius: 10px; background-color: var(--am-surface); box-shadow: 0 8px 28px var(--am-shadow); }
+.settings .select > popover listview { padding: 0; background: none; }
+.settings .select > popover listview > row { min-height: 19px; margin: 0; padding: 7px 10px; border-radius: 5px; font-size: 11px; }
+.settings .select > popover listview > row:hover, .settings .select > popover listview > row:focus { background-color: var(--am-hover); }
+.settings .select > popover listview > row:selected { background: none; color: var(--accent-color); }
+.settings .select > popover listview > row:selected:hover { background-color: var(--am-hover); }
+.settings .keys { font-size: 11px; color: var(--am-muted); }
+.settings switch { padding: 3px; border-radius: 12px; background-color: color-mix(in srgb, var(--am-muted) 55%, var(--am-surface)); }
+.settings switch > slider { min-width: 12px; min-height: 12px; background-color: var(--am-surface); box-shadow: none; }
+.settings switch:checked { background-color: var(--accent-bg-color); }
+.settings scale { padding: 6px 0; }
+.settings scale > trough { min-height: 5px; border-radius: 3px; background-color: color-mix(in srgb, var(--am-muted) 45%, var(--am-surface)); }
+.settings scale > trough > highlight { min-height: 5px; border-radius: 3px; background-color: var(--accent-bg-color); }
+.settings scale > trough > slider { min-width: 14px; min-height: 14px; margin: -5px; background-color: var(--accent-bg-color); box-shadow: none; }
+.settings scrollbar, .settings scrollbar > range > trough { background: none; border: none; margin: 0; padding: 0; }
+.settings scrollbar > range > trough > slider { min-width: 7px; min-height: 40px; margin: 0; border: none; border-radius: 4px; background-color: color-mix(in srgb, var(--am-muted) 35%, transparent); }
+.settings .atmosphere-card { font-size: 11px; }
+.settings .atmosphere-preview { min-height: 34px; padding: 20px 18px 12px 18px; border-color: transparent; }
+.about > image { margin-bottom: 10px; }
+.about > label { margin-bottom: 6px; }
+.about { padding-bottom: 14px; }
+.settings .version-pill { padding: 5px 10px; margin: 5px 0 12px 0; border-radius: 20px; background-color: var(--am-soft); color: var(--accent-color); font-size: 11px; }
+.settings.narrow .settings-content { padding: 22px 18px; }
+.settings.compact .settings-nav list { padding: 14px 8px; }

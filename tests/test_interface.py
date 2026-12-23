@@ -261,39 +261,62 @@ class CentralTest(InterfaceTestCase):
                         widget.bind(NoteItem(note))
                         widget.unbind()
 
+    def setting_rows(self, dialog):
+        from amargem.ui.setting_rows import SettingRow
+
+        return {row.get_title(): row for row in descendants(dialog._stack, SettingRow)}
+
     def test_preferences_write_the_configuration(self):
         from amargem.ui.atmospheres import AtmospherePicker
-        from amargem.ui.preferences import PreferencesWindow
+        from amargem.ui.preferences import PreferencesDialog
 
-        dialog = PreferencesWindow(self.central())
-        rows = {row.get_title(): row for row in descendants(dialog._stack, Adw.PreferencesRow)}
+        dialog = PreferencesDialog(self.central())
+        rows, config = self.setting_rows(dialog), self.notebook.config
         rows["Animações"].set_active(False)
         self.assertTrue(rows["Acompanhar o sistema"].get_active())
         picker, = descendants(dialog._stack, AtmospherePicker)
         picker.buttons["sepia"].set_active(True)
-        self.assertFalse(self.notebook.config["animations"])
-        self.assertEqual(self.notebook.config["theme"], "sepia")
+        self.assertFalse(config["animations"])
+        self.assertEqual(config["theme"], "sepia")
         self.assertFalse(rows["Acompanhar o sistema"].get_active())
-        # Uma troca vinda de fora aparece com a janela aberta.
-        self.notebook.config.update({"theme": "tide", "default_font_size": 18})
+        rows["Fonte"].control.set_selected(1)
+        rows["Tamanho"].control.set_value(21)
+        rows["Opacidade"].control.set_value(80)
+        self.assertEqual((config["default_font"], config["default_font_size"],
+                          config["default_opacity"]), ("serif", 21, 0.8))
+        self.assertEqual(rows["Tamanho"].get_subtitle(), "21 px")
+        # Uma troca vinda de fora aparece com a caixa aberta.
+        config.update({"theme": "tide", "default_font_size": 18})
         self.assertTrue(picker.buttons["tide"].get_active())
-        sizes = {row.get_title(): row for row in descendants(dialog._stack, Adw.SpinRow)}
-        self.assertEqual(sizes["Tamanho"].get_value(), 18)
-        dialog.destroy()
+        self.assertEqual(rows["Tamanho"].control.get_value(), 18)
+        self.assertEqual(rows["Tamanho"].get_subtitle(), "18 px")
+
+    def test_scrolling_the_page_does_not_move_a_slider(self):
+        from amargem.ui.setting_rows import slider
+
+        controllers = slider(0, 10, 1).observe_controllers()
+        self.assertFalse([item for item in controllers
+                          if isinstance(item, Gtk.EventControllerScroll)])
 
     def test_closed_preferences_let_go_and_open_again(self):
         window = self.central()
         listeners = len(self.notebook.config._listeners)
-        with mock.patch.object(Adw.Window, "present", lambda dialog: dialog.realize()):
-            window.open_preferences()
-            first = window._preferences
-            self.assertGreater(len(self.notebook.config._listeners), listeners)
-            first.destroy()
-            self.assertIsNone(window._preferences)
-            self.assertEqual(len(self.notebook.config._listeners), listeners)
-            window.open_preferences()
+        window.realize()
+        window.open_preferences()
+        first = window._preferences
+        self.assertIs(window.get_visible_dialog(), first)
+        self.assertGreater(len(self.notebook.config._listeners), listeners)
+        first.realize()
+        # Fechar a janela com a caixa aberta fecha só a caixa, e a central continua inteira.
+        window.close()
+        self.assertIsNone(window._preferences)
+        self.assertFalse(window._closed)
+        run_loop(0.3)
+        self.assertEqual(len(self.notebook.config._listeners), listeners)
+        window.open_preferences("data")
         self.assertIsNot(window._preferences, first)
-        window._preferences.destroy()
+        self.assertEqual(window._preferences._stack.get_visible_child_name(), "data")
+        window._preferences.force_close()
 
     def test_colors_the_style_does_not_use_are_turned_off(self):
         from amargem.ui.pickers import ColorPicker
@@ -307,17 +330,16 @@ class CentralTest(InterfaceTestCase):
                               colors._buttons["#27292D"].get_sensitive()), (light, dark), style)
 
     def test_preferences_sidebar_leads_to_every_category(self):
-        from amargem.ui.preferences import PreferencesWindow
+        from amargem.ui.preferences import PreferencesDialog
 
-        dialog = PreferencesWindow(self.central())
-        self.addCleanup(dialog.destroy)
+        dialog = PreferencesDialog(self.central())
         for name in ("appearance", "notes", "desktop", "entrelinhas", "shortcuts", "data", "about"):
             dialog.show_page(name)
             page = dialog._stack.get_visible_child()
-            self.assertEqual((page.get_name(), page.get_title()),
-                             (name, dialog._content.get_title()))
+            self.assertEqual((page.get_name(), dialog._categories.get_selected_row().get_name()),
+                             (name, name))
         self.notebook.config["notes_hidden"] = True
-        rows = {row.get_title(): row for row in descendants(dialog._stack, Adw.SwitchRow)}
+        rows = self.setting_rows(dialog)
         self.assertTrue(rows["Modo apresentação"].get_active())
 
     def test_banner_explains_why_notes_open_in_windows(self):

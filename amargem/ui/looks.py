@@ -45,6 +45,7 @@ def atmosphere_css(look: Atmosphere) -> str:
         "am-soft": look.accent_soft, "am-surface": look.surface, "am-sidebar": look.sidebar,
         "am-glow": rgba(look.accent, look.glow),
         "am-shadow": rgba("#000000", 0.3 if look.dark else 0.1),
+        "am-lift": look.lift,
         "am-mural": look.mural,
         "am-rule": look.border if look.name == "pride" else "transparent",
         "am-spectrum": ", ".join(SPECTRUM) if look.name == "pride" else "transparent, transparent",
