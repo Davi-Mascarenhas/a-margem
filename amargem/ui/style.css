@@ -1,9 +1,15 @@
-/* Superfícies neutras e verde-sálvia da mesma família visual do Entrelinhas. */
-:root {
-  --accent-bg-color: #607653;
-  --accent-fg-color: #ffffff;
-  --accent-color: #4f6344;
-}
+/* As cores vêm da atmosfera em uso (`atmosphere_css`, em looks.py). */
+.dim-label, .dimmed, .caption.dim-label, row .subtitle, .count,
+popover.menu accelerator { opacity: 1; color: var(--am-muted); }
+row.property .subtitle { color: inherit; }
+popover > contents { border: 1px solid var(--am-border); }
+.boxed-list, .card { box-shadow: 0 0 0 1px var(--am-border); }
+.boxed-list > row:not(:last-child) { border-color: var(--am-border); }
+
+/* Seta que leva ao Entrelinhas */
+button.send { padding: 2px 5px; min-width: 14px; min-height: 22px; border-radius: 7px; font-family: "Ubuntu Sans", "Adwaita Sans", sans-serif; font-size: 12px; font-weight: 500; }
+button.send label { margin-left: 5px; font-weight: 500; }
+button.send:hover, button.send:focus-visible, button.send.expanded { background-color: var(--accent-bg-color); color: var(--accent-fg-color); opacity: 1; }
 
 /* Janelas de nota */
 window.note { border-radius: 12px; }
@@ -23,6 +29,7 @@ window.note text > selection { background-color: alpha(currentColor, 0.22); colo
 window.note.free textview text, window.note.free label { text-shadow: 0 1px 3px var(--note-shadow, transparent); }
 window.note.free popover label, window.note.free popover text { text-shadow: none; }
 window.note .note-title { font-weight: 700; background: none; padding: 0; min-height: 24px; }
+window.note.atmosphere .note-title { font-family: "Literata", "Noto Serif", "Liberation Serif", serif; font-weight: 500; }
 window.note button.flat { color: inherit; min-width: 24px; min-height: 24px; padding: 2px; }
 window.note button.flat label { font-weight: 400; }
 window.note .quiet { opacity: 0; transition: opacity 130ms ease-out; }
@@ -60,31 +67,66 @@ window.note entry.plain, window.note entry.plain:focus-within {
 .sample-note.free label { text-shadow: 0 1px 3px var(--note-shadow, transparent); }
 .sample-note.glass { border-radius: 6px; }
 
-/* Central */
-.central-sidebar row { min-height: 36px; border-radius: 8px; }
-.count { font-size: 0.85em; opacity: 0.6; font-feature-settings: "tnum"; }
-.notes-grid, .notes-list { background: none; padding: 6px 16px 24px 16px; }
-.notes-grid > child { padding: 0; margin: 8px; border-radius: 12px; background: none; }
+/* Mural */
+.central-bar, .central-bar:backdrop { min-height: 38px; padding: 0 4px; background: var(--headerbar-bg-color); border-bottom: 1px solid var(--am-border); box-shadow: none; }
+.central-bar > windowhandle > box { min-height: 38px; padding: 0 6px; }
+.central-bar button { min-height: 28px; min-width: 28px; padding: 0 4px; margin: 2px 0; }
+.central-bar button.toggle:checked { background-color: var(--am-soft); color: var(--accent-color); }
+.central-bar .brand { font-weight: 600; font-size: 13.5px; }
+.mural {
+  background-color: var(--window-bg-color);
+  background-image:
+    radial-gradient(circle at 18% 18%, var(--am-glow), transparent 55%),
+    radial-gradient(circle at 82% 78%, var(--am-glow), transparent 50%),
+    linear-gradient(135deg, var(--am-mural), var(--window-bg-color));
+}
+.spectrum { min-height: 4px; min-width: 64px; background-image: linear-gradient(90deg, var(--am-spectrum)); }
+.notes-grid, .notes-list { background: none; padding: 10px 10px 24px 10px; }
+.notes-grid > child { padding: 0; margin: 7px; border-radius: 11px; background: none; }
 .notes-list > row { padding: 0; margin: 1px 0; border-radius: 9px; background: none; }
 .notes-grid > child:focus-visible, .notes-list > row:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 .card-picture { border-radius: 7px; }
-.filter-active > button { color: var(--accent-color); background-color: alpha(var(--accent-bg-color), 0.15); }
-.note-card { border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 3px alpha(black, 0.12); transition: box-shadow 130ms ease-out; }
-.note-card:hover { box-shadow: 0 3px 10px alpha(black, 0.18); }
+.filter-active > button { color: var(--accent-color); background-color: var(--am-soft); }
+.note-card { border-radius: 11px; padding: 9px 13px 10px 13px; box-shadow: 0 4px 16px var(--am-shadow); transition: box-shadow 130ms ease-out; }
+.note-card:hover { box-shadow: 0 8px 22px var(--am-shadow); }
 .note-card.terminal { border-radius: 8px; }
-.note-card .card-title { font-weight: 700; }
-.note-card .card-meta { font-size: 0.82em; color: var(--note-secondary); }
-.note-card .card-actions { opacity: 0; transition: opacity 130ms ease-out; }
-.note-card:hover .card-actions, .note-card:focus-within .card-actions, .note-card.selecting .card-actions { opacity: 1; }
-.note-card button.flat { color: inherit; min-width: 26px; min-height: 26px; padding: 2px; }
+.note-card .card-title, .note-row .card-title { font-family: "Literata", "Noto Serif", "Liberation Serif", serif; font-size: 15px; font-weight: 500; }
+.note-card.terminal .card-title { font-family: inherit; }
+.note-card .card-meta { font-family: "Ubuntu Sans", "Adwaita Sans", sans-serif; font-size: 11.5px; color: var(--note-secondary); }
+.note-card.free { box-shadow: none; border: 1px solid transparent; transition: border-color 130ms ease-out; }
+.note-card.free:hover, .note-card.free:focus-within { border-color: color-mix(in srgb, currentColor 30%, transparent); }
+.note-card.free .card-actions { opacity: 0; transition: opacity 130ms ease-out; }
+.note-card.free:hover .card-actions, .note-card.free:focus-within .card-actions { opacity: 1; }
+.note-card button.flat { color: inherit; min-width: 24px; min-height: 24px; padding: 1px; border-radius: 7px; }
+.note-card button.flat:not(.expanded):not(:hover) image { opacity: 0.72; }
+.note-card button.flat.send { min-width: 14px; padding: 1px 5px; }
+.note-card button.flat.send.expanded { color: var(--accent-fg-color); }
 .note-card.selected { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 .note-row { padding: 9px 12px; border-radius: 9px; }
-.note-row:hover { background-color: alpha(currentColor, 0.05); }
-.note-row.selected { background-color: alpha(var(--accent-bg-color), 0.18); }
-.note-row .card-title { font-weight: 600; }
-.note-row .card-meta { font-size: 0.85em; opacity: 0.65; }
+.note-row:hover { background-color: var(--am-hover); }
+.note-row.selected { background-color: var(--am-soft); }
+.note-row .card-meta { font-size: 0.85em; color: var(--am-muted); }
+.note-row:hover .card-meta, .note-row.selected .card-meta { color: inherit; }
 .note-dot { min-width: 14px; min-height: 14px; border-radius: 7px; border: 1px solid alpha(currentColor, 0.2); }
 .tag { font-size: 0.8em; padding: 1px 7px; border-radius: 6px; background-color: alpha(currentColor, 0.1); }
+
+/* Barra lateral, por cima do mural */
+.drawer { background-color: var(--sidebar-bg-color); border-right: 1px solid var(--am-border); }
+.drawer searchbar, .drawer entry { background-color: var(--am-surface); box-shadow: inset 0 0 0 1px var(--am-border); }
+.drawer entry:focus-within { box-shadow: none; }
+.drawer .tools button { min-width: 28px; min-height: 32px; padding: 0 3px; }
+.drawer list { background: none; padding: 0 10px; }
+.drawer list row { min-height: 32px; margin: 1px 0; padding: 0 4px; border-radius: 8px; color: var(--am-muted); }
+.drawer list row:hover { background-color: var(--am-hover); color: var(--window-fg-color); }
+.drawer list row:selected { background-color: var(--am-soft); color: var(--accent-color); font-weight: 500; }
+.drawer list row:selected .count { color: inherit; }
+.drawer .count { font-size: 11.5px; font-feature-settings: "tnum"; }
+.drawer .nav-title { font-size: 10.5px; font-weight: 600; letter-spacing: 1.6px; color: var(--am-muted); }
+.drawer .settings { border-top: 1px solid var(--am-border); border-radius: 0; padding: 0; margin: 0 14px; }
+.drawer .settings button { min-height: 34px; padding: 0 8px; margin: 6px -4px 8px -4px; font-weight: 400; color: var(--am-muted); }
+.drawer .settings button:hover { color: var(--window-fg-color); background-color: var(--am-hover); }
+.nav-mark { min-width: 3px; border-radius: 3px; margin: 4px 0; background-image: linear-gradient(180deg, var(--am-spectrum)); opacity: 0; }
+row:selected .nav-mark { opacity: 1; }
 .serif-title { font-family: "Literata", "Noto Serif", "Liberation Serif", serif; font-weight: 500; }
 /* Os tamanhos padrão caem em frações de pixel nas quais o GTK apara o topo das maiúsculas. */
 .serif-title.title-1 { font-size: 18pt; }
