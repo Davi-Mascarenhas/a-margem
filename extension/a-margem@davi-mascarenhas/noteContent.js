@@ -8,8 +8,11 @@ import {focusEnd, iconButton, paintEntry, scrollView, textEntry, verticalBox} fr
 
 const SAFE_URL = /^(https?|mailto|ftp|sftp|tel|geo|magnet):/i;
 
-// Translúcido para o caractere sob o bloco continuar legível.
-const BLOCK_CARET = 'caret-color: rgba(230, 212, 183, 0.45);';
+/** Translúcido para o caractere sob o bloco continuar legível. */
+function blockCaret(ink) {
+    const channels = [1, 3, 5].map(start => parseInt(ink.slice(start, start + 2), 16));
+    return `caret-color: rgba(${channels.join(', ')}, 0.45);`;
+}
 
 const newId = () => GLib.uuid_string_random().replaceAll('-', '').slice(0, 12);
 
@@ -66,8 +69,9 @@ class TextContent {
 
     update(note) {
         const text = this._entry.clutter_text;
-        const block = note.style === 'terminal' && note.data.block_cursor !== false;
-        paintEntry(this._entry, note.look, block ? BLOCK_CARET : '');
+        const block = note.style === 'terminal' ? note.data.block_cursor !== false
+            : note.style === 'atmosphere' && this._owner.layer.settings.cursor === 'block';
+        paintEntry(this._entry, note.look, block ? blockCaret(note.look.ink) : '');
         text.cursor_size = block ? Math.max(6, Math.round(note.font_size * 0.6)) : -1;
         const align = {center: 1, right: 2}[note.align] ?? 0;
         if (text.line_alignment !== align)

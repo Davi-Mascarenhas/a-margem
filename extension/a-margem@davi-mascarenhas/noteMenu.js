@@ -9,7 +9,10 @@ const COLORS = [
     ['#F7DDE4', 'Rosa antigo'], ['#E7DFF5', 'Lilás'], ['#F9DFC9', 'Pêssego'],
     ['#F1E9DA', 'Bege'], ['#FAFAFA', 'Branco'], ['#E7E8EB', 'Cinza'], ['#27292D', 'Grafite'],
 ];
-const STYLES = [['paper', 'Papel'], ['glass', 'Vidro'], ['free', 'Livre'], ['terminal', 'Terminal']];
+const STYLES = [
+    ['atmosphere', 'Atmosfera'], ['paper', 'Papel'], ['glass', 'Vidro'], ['free', 'Livre'],
+    ['terminal', 'Terminal'],
+];
 const MODES = [
     ['desktop', 'Na área de trabalho'], ['floating', 'Em janela flutuante'],
     ['above', 'Sempre visível'],
@@ -62,15 +65,17 @@ export class NoteMenu extends PopupMenu.PopupMenu {
     }
 
     _addSwatches(note) {
+        const following = note.style === 'atmosphere';
         const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         const row = new St.BoxLayout({style_class: 'a-margem-swatches'});
         for (const [color, name] of COLORS) {
             const swatch = new St.Button({
-                style_class: `a-margem-swatch${color === note.color ? ' selected' : ''}`,
+                style_class: `a-margem-swatch${!following && color === note.color ? ' selected' : ''}`,
                 style: `background-color: ${color};`, can_focus: true, accessible_name: name,
             });
             swatch.connect('clicked', () => {
-                this._update({color});
+                // A atmosfera define a própria cor; escolher uma leva a nota ao estilo Papel.
+                this._update(following ? {color, style: 'paper'} : {color});
                 this.close();
             });
             row.add_child(swatch);
