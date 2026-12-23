@@ -1,6 +1,6 @@
 # Situação do projeto
 
-Atualizado em 22 de dezembro de 2026, na versão 0.1.1.
+Atualizado em 23 de dezembro de 2026, na versão 0.1.1.
 
 ## Implementado
 
@@ -36,7 +36,7 @@ Atualizado em 22 de dezembro de 2026, na versão 0.1.1.
 
 ## Testes
 
-Feitos em 22 de dezembro de 2026, em um GNOME Shell 51 isolado, sem tela física e com perfil temporário:
+Feitos em 22 e 23 de dezembro de 2026, em um GNOME Shell 51 isolado, sem tela física e com perfil temporário:
 
 - Testes automatizados de dados, D-Bus, extensão e interface.
 - Criar, editar, mover, redimensionar, recolher e excluir notas na área de trabalho.
@@ -49,6 +49,7 @@ Feitos em 22 de dezembro de 2026, em um GNOME Shell 51 isolado, sem tela física
 - Temas claro e escuro, central em janela estreita e com 300 notas.
 - Lembrete com notificação, linha de comando e arquivo vinculado.
 - Entrelinhas representado por um executável de teste.
+- Indicador medido na barra superior: 36 × 32 px, igual aos demais; antes, 60 × 32 px.
 - Conteúdo do `.deb` extraído e executado sem instalação.
 - Instalação local, atualização e remoção, com as notas preservadas.
 

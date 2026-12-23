@@ -2,7 +2,7 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## 0.1.1 - 2026-12-22
+## 0.1.1 - 2026-12-23
 
 - Extensão detectada mesmo quando o serviço auxiliar do GNOME ainda não está em execução.
 - Ativação pelo aplicativo em um clique, inclusive com as extensões desativadas no sistema, e atalho para encerrar a sessão quando o Wayland exige.
@@ -11,7 +11,10 @@ O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Configurações em janela própria, com as categorias ao lado.
 - Lembrete e histórico em janelas próprias, inteiras em qualquer tamanho de central.
 - Cores que o estilo escolhido não usa ficam desligadas, e o anel da cor escolhida não é mais cortado.
-- Título das notas ocupa a largura toda enquanto os controles estão ocultos.
+- Indicador da barra superior com a mesma largura dos demais, sem espaço vazio em volta do ícone.
+- Ícone do aplicativo centralizado e ícones simbólicos preparados para qualquer tamanho.
+- Título das notas ocupa a largura toda enquanto os controles estão ocultos, também na área de trabalho.
+- Data do lembrete não é mais cortada pelos botões ocultos nas notas da área de trabalho.
 - Títulos com serifa não perdem mais o topo das letras.
 - Recolher uma nota não seleciona mais o título.
 - Estilo Livre: sem sombra no painel de aparência e com cartão mais leve na central.
