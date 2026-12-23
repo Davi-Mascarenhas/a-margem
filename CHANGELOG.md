@@ -2,7 +2,7 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## 0.1.2 (em desenvolvimento)
+## 0.1.2 - 2026-12-23
 
 - Opção **Encerrar o aplicativo** no indicador da barra superior. O texto em edição é salvo antes, e as notas voltam quando o aplicativo é aberto de novo ou inicia com o sistema.
 - O indicador só aparece com o aplicativo em execução.

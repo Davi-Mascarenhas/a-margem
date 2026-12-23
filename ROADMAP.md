@@ -1,6 +1,6 @@
 # Situação do projeto
 
-Atualizado em 23 de dezembro de 2026, na versão 0.1.2, em desenvolvimento.
+Atualizado em 23 de dezembro de 2026, na versão 0.1.2.
 
 ## Implementado
 
