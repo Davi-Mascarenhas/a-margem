@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from gi.repository import GLib, Gtk
+from gi.repository import GLib, Gtk, Pango
 
 from ..i18n import _
 
@@ -48,6 +48,11 @@ class SendButton(Gtk.Button):
             [Gtk.AccessibleProperty.LABEL],
             [_("Levar ao Entrelinhas") if state == "idle" else LABELS[state]])
         self._expand()
+
+    def set_compact(self, compact: bool) -> None:
+        """Encurta o nome em janelas muito estreitas, em vez de alargar a nota."""
+        self._label.set_ellipsize(
+            Pango.EllipsizeMode.END if compact else Pango.EllipsizeMode.NONE)
 
     @property
     def expanded(self) -> bool:

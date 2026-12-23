@@ -22,6 +22,8 @@ if TYPE_CHECKING:
     from ..app import Application
 
 HEADER_ONLY = 44
+# Larguras em que o nome ao lado da seta disputa espaço com os outros controles.
+NARROW, VERY_NARROW = 340, 250
 
 
 class NoteWindow(Gtk.ApplicationWindow):
@@ -186,8 +188,10 @@ class NoteWindow(Gtk.ApplicationWindow):
 
     def _show_send(self) -> None:
         self._send.set_visible(self.app.can_send)
+        self._send.set_compact(self.get_default_size()[0] < VERY_NARROW)
         self._send.show_state(
             self._sender.state(self.note.id), animated=self.app.config["animations"])
+        self._reveal_controls()
 
     def _show_reminder(self) -> None:
         note = self.note
@@ -235,9 +239,15 @@ class NoteWindow(Gtk.ApplicationWindow):
         if hovered is not None:
             self._hovered = hovered
         (self.add_css_class if self._active else self.remove_css_class)("active")
-        self._controls.set_transition_duration(130 if self.app.config["animations"] else 0)
-        self._controls.set_reveal_child(self._active)
+        self._reveal_controls()
         self._title.set_placeholder_text(_("Sem título") if self._active else "")
+
+    def _reveal_controls(self) -> None:
+        # Durante o envio, os controles cedem o lugar ao aviso que não caberia junto deles.
+        busy = self._sender.state(self.note.id) != "idle"
+        crowded = busy and self.get_default_size()[0] < NARROW
+        self._controls.set_transition_duration(130 if self.app.config["animations"] else 0)
+        self._controls.set_reveal_child(self._active and not crowded)
 
     def _on_resized(self, *_args: object) -> None:
         # Editar uma nota da área de trabalho em janela não muda o tamanho dela lá.
