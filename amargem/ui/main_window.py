@@ -975,6 +975,10 @@ class MainWindow(Adw.ApplicationWindow):
             self.config.update({"window_width": width, "window_height": height})
 
     def _on_close(self, _window: Gtk.Window) -> bool:
+        if dialog := self.get_visible_dialog():
+            # O Libadwaita fecharia só o diálogo; a central continuaria aberta, já desligada.
+            dialog.close()
+            return True
         self._closed = True
         self.remember_size()
         for handler in self._handlers:
