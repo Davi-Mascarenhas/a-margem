@@ -1,6 +1,6 @@
 # Situação do projeto
 
-Atualizado em 23 de dezembro de 2026, na versão 0.1.1.
+Atualizado em 23 de dezembro de 2026, na versão 0.1.2, em desenvolvimento.
 
 ## Implementado
 
@@ -50,6 +50,7 @@ Feitos em 22 e 23 de dezembro de 2026, em um GNOME Shell 51 isolado, sem tela f�
 - Lembrete com notificação, linha de comando e arquivo vinculado.
 - Entrelinhas representado por um executável de teste.
 - Indicador medido na barra superior: 36 × 32 px, igual aos demais; antes, 60 × 32 px.
+- Encerrar pelo indicador logo depois de digitar e voltar pela abertura manual, pelo início automático e pelo atalho global, sem perder texto nem notas.
 - Conteúdo do `.deb` extraído e executado sem instalação.
 - Instalação local, atualização e remoção, com as notas preservadas.
 

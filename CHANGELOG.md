@@ -2,6 +2,11 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## 0.1.2 (em desenvolvimento)
+
+- Opção **Encerrar o aplicativo** no indicador da barra superior. O texto em edição é salvo antes, e as notas voltam quando o aplicativo é aberto de novo ou inicia com o sistema.
+- O indicador só aparece com o aplicativo em execução.
+
 ## 0.1.1 - 2026-12-23
 
 - Extensão detectada mesmo quando o serviço auxiliar do GNOME ainda não está em execução.
