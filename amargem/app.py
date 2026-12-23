@@ -271,6 +271,8 @@ class Application(Adw.Application):
 
     def _receive(self, command: Gio.ApplicationCommandLine, options: dict[str, Any]) -> int:
         excerpt, title = options.get("from-entrelinhas"), options.get("title", "")
+        if excerpt:
+            self.refresh_companion()
         try:
             if excerpt:
                 note = self.notebook.receive(

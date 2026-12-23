@@ -167,6 +167,7 @@ class Sync:
             log.warning("Não foi possível observar a sincronização com o Entrelinhas.")
             return
         self._monitor.connect("changed", self._file_changed)
+        self.reload()  # O que mudou antes de observar não gera aviso.
 
     def _file_changed(self, _monitor, file: Gio.File, other: Gio.File | None, _event) -> None:
         names = {item.get_basename() for item in (file, other) if item}

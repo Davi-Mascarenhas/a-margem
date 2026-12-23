@@ -60,6 +60,15 @@ class ReadingTest(SyncTestCase):
         self.assertEqual(
             [self.config[name] for name in sync.FIELDS], ["sepia", "serif", 14, "block"])
 
+    def test_companion_found_later_brings_what_was_already_there(self):
+        opened = self.open(watch=False)
+        self.write(SHARED)
+        run_loop(0.25)
+        self.assertFalse(opened.enabled)
+        opened.watch()
+        self.assertTrue(opened.enabled)
+        self.assertEqual(self.config["theme"], "sepia")
+
     def test_disabled_sync_changes_nothing(self):
         self.write(SHARED, syncEnabled=False)
         before = self.path.read_bytes()
