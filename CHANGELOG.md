@@ -2,6 +2,14 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## 0.2.5 - 2026-12-24
+
+- Cartões do mural quadrados, como post-its.
+- Clicar em uma nota no mural abre a edição no próprio cartão, para todos os tipos de nota. As mudanças aparecem na área de trabalho, e as de lá aparecem no cartão.
+- As notas da área de trabalho ficam sempre atrás das janelas, inclusive ao serem criadas.
+- Permissão, confirmação e aviso de senha da atualização em caixas do próprio aplicativo, como no Entrelinhas.
+- As cores do menu da nota não tremem mais ao passar o mouse.
+
 ## 0.2.4 - 2026-12-23
 
 - Notas novas quase quadradas, como um post-it. As existentes mantêm o tamanho.

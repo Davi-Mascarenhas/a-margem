@@ -1,6 +1,6 @@
 # Situação do projeto
 
-Atualizado em 23 de dezembro de 2026, na versão 0.2.4.
+Atualizado em 24 de dezembro de 2026, na versão 0.2.5.
 
 ## Implementado
 
@@ -8,7 +8,7 @@ Atualizado em 23 de dezembro de 2026, na versão 0.2.4.
 - Oito tipos de nota e cinco estilos, na extensão e em janelas.
 - Extensão: camada na área de trabalho, atalhos globais, indicador, vários monitores e espaços de trabalho.
 - Seis atmosferas em toda a interface e nas notas da área de trabalho.
-- Mural com barra lateral, configurações e apresentação inicial.
+- Mural de cartões quadrados com edição no lugar, barra lateral, configurações e apresentação inicial.
 - Lembretes, contagem regressiva, modelos, etiquetas, lixeira, backup, importação e exportação.
 - Entrelinhas, do lado do À Margem: aparência sincronizada, envio de notas com confirmação e recebimento com limite de 1.200 caracteres.
 - Atualização pela aba Sobre, só a pedido, com o pacote conferido antes de instalar.
@@ -40,6 +40,14 @@ Atualizado em 23 de dezembro de 2026, na versão 0.2.4.
 - Lembretes usam o relógio do sistema (`timerfd`), que acorda corretamente depois de suspender.
 
 ## Testes
+
+Feitos na 0.2.5, em um GNOME Shell 51 isolado, sem tela física, com perfil temporário e desenho por software:
+
+- Edição no mural e na área de trabalho com mouse e teclado, com o texto passando de um lado para o outro e a nota sempre atrás da janela.
+- Nota rápida com o lugar livre e coberto por uma janela maximizada.
+- Todos os tipos de nota em edição no cartão; modo de lista; larguras de 420, 720 e 1080 px; mural com 300 notas.
+- Posição e tamanho das cores do menu da nota medidos com o ponteiro sobre cada uma.
+- Caixas de atualização com um servidor local e instalação simulada.
 
 Feitos na 0.2.4, em um GNOME Shell 51 isolado, sem tela física, com perfil temporário e desenho por software:
 

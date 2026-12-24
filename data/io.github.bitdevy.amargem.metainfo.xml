@@ -25,6 +25,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.5" date="2026-12-24">
+      <description>
+        <p>Cartões quadrados e edição direta no mural, notas sempre atrás das janelas e diálogos de atualização do próprio aplicativo.</p>
+      </description>
+    </release>
     <release version="0.2.4" date="2026-12-23">
       <description>
         <p>Notas novas quase quadradas, clique no mural que leva à nota na área de trabalho e atualização pela aba Sobre.</p>
