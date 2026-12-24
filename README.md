@@ -15,7 +15,7 @@ Notas adesivas para a área de trabalho do GNOME. Ficam sobre o papel de parede,
 - Três lugares: na área de trabalho, em janela ou sempre visível.
 - Mural com todas as notas; pesquisa, etiquetas, filtros, arquivo e lixeira ficam na barra lateral.
 - Histórico, modelos, backup, importação e exportação em TXT, Markdown e JSON.
-- Tudo salvo no próprio computador. Sem conta, sem internet, sem telemetria.
+- Tudo salvo no próprio computador. Sem conta e sem telemetria. O único acesso à internet é procurar atualizações, e só quando você pede.
 
 ![Mural de notas](docs/imagens/central.png)
 
@@ -28,7 +28,7 @@ Requisitos: Python 3.12, GTK 4.16, Libadwaita 1.7 e PyGObject. A extensão foi v
 Baixe o pacote em [Releases](https://github.com/Davi-Mascarenhas/a-margem/releases) e instale:
 
 ```sh
-sudo apt install ./a-margem_0.2.3_all.deb
+sudo apt install ./a-margem_0.2.4_all.deb
 ```
 
 Ou, a partir do repositório, instale só para o seu usuário, sem `sudo`:
@@ -43,6 +43,25 @@ Abra o À Margem e ative a extensão na apresentação inicial ou em **Configura
 Sem a extensão, as notas abrem em janelas comuns.
 
 Fechar a central mantém as notas ativas. Para sair de vez, use **Encerrar o aplicativo** no indicador da barra superior; as notas voltam na próxima abertura.
+
+## Atualizar
+
+Em **Configurações > Sobre**, use **Procurar atualização**. O À Margem nunca procura sozinho: pergunta antes de consultar as versões publicadas no GitHub, mostra o que mudou e só baixa se você confirmar. O pacote é conferido antes de o sistema pedir sua senha para instalar; se faltar alguma dependência, o `apt` pode baixá-la. Depois, o aplicativo salva tudo e reabre. Pré-releases vêm com aviso e precisam de uma confirmação a mais.
+
+A instalação pelo próprio aplicativo vale para o pacote `.deb`. Na instalação local, atualize o repositório e rode `scripts/install-local.sh` de novo.
+
+## Editar uma nota pelo mural
+
+Clicar em uma nota no mural leva a ela na área de trabalho, na frente das janelas e pronta para escrever. Ela volta para trás quando você clica fora.
+
+| Situação | O que acontece |
+| --- | --- |
+| Nota recolhida ou fechada | Abre no lugar dela |
+| Nota em outro espaço de trabalho | O GNOME vai até lá |
+| Notas ocultas | O aplicativo pergunta antes de mostrá-las |
+| Nota na lixeira ou arquivada | Continua onde está, com a opção de restaurar ou desarquivar |
+| Nota configurada para ficar em janela | Abre na janela dela |
+| Sem a extensão do GNOME | Abre em uma janela |
 
 ## Executar sem instalar
 
