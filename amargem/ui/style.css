@@ -128,9 +128,9 @@ banner > revealer > widget { background-color: var(--am-soft); color: var(--wind
     linear-gradient(135deg, var(--am-mural), var(--window-bg-color));
 }
 .notes-grid, .notes-list { background: none; padding: 2px 10px 24px 10px; }
-.notes-grid > child { padding: 0; margin: 7px; border-radius: 11px; background: none; }
+.notes-grid > box { border-radius: 11px; }
 .notes-list > row { padding: 0; margin: 1px 0; border-radius: 9px; background: none; }
-.notes-grid > child:focus-visible, .notes-list > row:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.notes-grid > box:focus:focus-visible, .notes-list > row:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 .card-picture { border-radius: 7px; }
 .drawer .nav-heading > menubutton.filter-active > button { color: var(--accent-color); background-color: var(--am-soft); }
 .note-card.editing, .note-card.editing:hover { box-shadow: 0 8px 22px var(--am-shadow), 0 0 0 2px var(--accent-color); }

@@ -250,13 +250,7 @@ class CentralTest(InterfaceTestCase):
         self.assertEqual(self.app.opened, [])
 
     def card(self, window, note_id):
-        """Cartão montado à parte: sem janela na tela, o mural não cria os dele."""
-        from amargem.ui.cards import NoteCard
-
-        card = NoteCard(window)
-        card.bind(window._items[note_id])
-        self.addCleanup(lambda: card.item and card.unbind())
-        return card
+        return window._grid.cards[note_id]
 
     def test_clicking_edits_in_the_card_without_other_windows(self):
         note = self.notebook.create("text", title="Ideia", body="antes")
@@ -361,21 +355,98 @@ class CentralTest(InterfaceTestCase):
         # O Markdown formatado na área de trabalho continua formatado lá.
         self.assertTrue(self.notebook.get(note.id).data.get("preview"))
 
-    def test_cards_are_square(self):
-        from amargem.ui.cards import CARD_MAX, CARD_MIN
+    def place(self, window, note, width=1060):
+        order = [item.note.id for item in window._store]
+        return window._grid.plan(width).places[order.index(note.id)]
 
-        long = "palavra " * 400
-        note = self.notebook.create("text", title="Longa", body=long)
+    def test_cards_grow_with_the_text(self):
+        from amargem.ui.mural import CARD_MAX, CARD_MIN, GAP, MAX_HEIGHT, TALLEST
+
+        words = "palavra " * 400
+        make = self.notebook.create
+        empty, short = make("text"), make("text", title="Curta", body="Ligar para a gráfica.")
+        medium = make("text", title="Média", body=words[:330])
+        long = make("text", title="Longa", body=words[:1200])
+        endless = make("text", title="Sem fim", body=words)
+        code = make("code", title="Código", body="x" * 60)
         window = self.central()
-        card = self.card(window, note.id)
-        for width in (CARD_MIN, 260, CARD_MAX, 420):
-            height = card.measure(Gtk.Orientation.VERTICAL, width)[0]
-            self.assertEqual(height, min(width, CARD_MAX))
-            card.allocate(width, height, -1, None)
-            area = card.paper.compute_bounds(card)[1]
-            self.assertEqual((area.get_width(), area.get_height()), (height, height))
-        window._open(note)
-        self.assertEqual(card.measure(Gtk.Orientation.VERTICAL, 260)[0], 260)
+        for width in (CARD_MIN + GAP, 420, 700, 1060, 1900):
+            with self.subTest(width=width):
+                usual = self.place(window, empty, width)
+                self.assertEqual(usual[4:], self.place(window, short, width)[4:])
+                self.assertLess(usual.height, usual.width)
+                self.assertGreater(usual.height, usual.width * 0.88)
+                self.assertLessEqual(self.place(window, endless, width).height, MAX_HEIGHT)
+        usual = self.place(window, empty)
+        grown, wide = self.place(window, medium), self.place(window, long)
+        self.assertEqual((grown.span, grown.width), (1, usual.width))
+        self.assertTrue(usual.height < grown.height <= usual.width * TALLEST)
+        # Os 1.200 caracteres aceitos do Entrelinhas aparecem inteiros.
+        self.assertEqual((wide.span, wide.width), (2, 2 * usual.width + GAP))
+        self.assertTrue(usual.height < wide.height < MAX_HEIGHT)
+        self.assertEqual(self.place(window, endless).height, MAX_HEIGHT)
+        self.assertEqual(self.place(window, code).span, 2)
+        self.assertEqual(self.place(window, empty, 460).width, CARD_MAX)
+
+    def test_cards_never_overlap(self):
+        for index in range(40):
+            self.notebook.create("text", title=str(index), body="palavra " * (index * 37 % 160))
+        window = self.central()
+        for width in (300, 700, 1060, 1900):
+            plan = window._grid.plan(width)
+            for index, one in enumerate(plan.places):
+                self.assertTrue(one.x >= 0 and one.x + one.width <= width)
+                self.assertLessEqual(one.y + one.height, plan.height)
+                for other in plan.places[index + 1:]:
+                    self.assertTrue(one.x + one.width <= other.x or other.x + other.width <= one.x
+                                    or one.y + one.height <= other.y
+                                    or other.y + other.height <= one.y)
+
+    def test_only_cards_near_the_screen_exist(self):
+        for index in range(120):
+            self.notebook.create("text", title=str(index))
+        window = self.central()
+        grid = window._grid
+        self.assertLess(len(grid.cards), 60)
+        last = window._store.get_item(119)
+        self.assertNotIn(last.note.id, grid.cards)
+        window._open(last.note)
+        self.assertIsNotNone(grid.cards[last.note.id]._inline)
+        self.assertEqual(len(list(grid)), len(grid.cards))
+
+    def test_typing_does_not_move_other_cards_sideways(self):
+        notes = [self.notebook.create("text", title=str(index)) for index in range(9)]
+        window = self.central()
+        columns = {note.id: self.place(window, note).column for note in notes}
+        window._open(notes[4])
+        self.notebook.save(notes[4].id, body="palavra " * 150)
+        window.refresh()
+        self.assertEqual({note.id: self.place(window, note).column for note in notes}, columns)
+        edited = self.place(window, notes[4])
+        self.assertEqual(edited.span, 1)
+        self.assertGreater(edited.height, self.place(window, notes[0]).height)
+        window.finish_editing()
+        window.refresh()
+        self.assertEqual(self.place(window, notes[4]).span, 2)
+
+    def test_arrows_walk_through_the_cards(self):
+        for index in range(12):
+            self.notebook.create("text", title=str(index))
+        window = self.central()
+        grid, opened = window._grid, []
+        grid.connect("activate", lambda _grid, position: opened.append(position))
+        grid.scroll_to(0, Gtk.ListScrollFlags.FOCUS)
+        places, visited = grid.plan(1060).places, []
+        for key in (Gdk.KEY_Right, Gdk.KEY_Down, Gdk.KEY_Left, Gdk.KEY_Up, Gdk.KEY_Up,
+                    Gdk.KEY_End, Gdk.KEY_Home):
+            self.assertTrue(grid._on_key(None, key, 0, Gdk.ModifierType(0)))
+            visited.append(list(window._store).index(window.get_focus().item))
+        columns = grid.plan(1060).columns
+        self.assertEqual(visited, [1, columns + 1, columns, 0, 0, 11, 0])
+        self.assertEqual(len(places), 12)
+        grid._on_key(None, Gdk.KEY_Return, 0, Gdk.ModifierType(0))
+        self.assertEqual(opened, [0])
+        self.assertIsNotNone(grid.cards[window._store.get_item(0).note.id]._inline)
 
     def test_every_preview_can_be_drawn(self):
         from amargem.ui.cards import NoteCard, NoteItem, NoteRow

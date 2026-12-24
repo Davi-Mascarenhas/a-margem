@@ -20,9 +20,10 @@ from .looks import apply_look
 from .send_button import SendButton
 
 PREVIEW_LINES = 7
-PREVIEW_LIMIT = 14
-# Lado do cartão: cresce com a coluna até o tamanho de uma nota na área de trabalho.
-CARD_MIN, CARD_MAX = 220, 300
+# O bastante para encher o maior cartão do mural.
+PREVIEW_LIMIT, PREVIEW_CHARS = 26, 1600
+# Altura da nota aberta no lugar de uma linha da lista.
+SHEET_HEIGHT = 220
 THUMBNAIL = 480
 _thumbnails: dict[str, Gdk.Texture] = {}
 
@@ -90,12 +91,19 @@ def preview_markup(note: Note) -> str:
         else:
             left = " ".join(f"{amount} {label}" for amount, label in countdown_parts(note))
         return f'<span size="140%">{escape(left or _("Sem data"))}</span>\n{escape(note.body)}'
-    body = "\n".join(note.body.split("\n")[:PREVIEW_LIMIT])[:900]
+    body = "\n".join(note.body.split("\n")[:PREVIEW_LIMIT])[:PREVIEW_CHARS]
     if note.kind == "markdown":
         return markdown_markup(body, links=False)
     if note.kind == "code":
         return f"<tt>{escape(body)}</tt>"
     return escape(body)
+
+
+def card_markup(note: Note) -> str:
+    # Sem título próprio, a primeira linha já aparece no cabeçalho.
+    repeated = note.kind in ("text", "reminder") and note.body.strip() == display_title(note)
+    # Palavras longas quebram sem ganhar um hífen que não existe no texto.
+    return f'<span insert_hyphens="false">{"" if repeated else preview_markup(note)}</span>'
 
 
 def describe(note: Note) -> str:
@@ -123,29 +131,22 @@ def footer_detail(note: Note) -> str:
     return ", ".join(note.tags)
 
 
-class SquareLayout(Gtk.LayoutManager):
-    """O cartão é quadrado: a altura acompanha a largura da coluna, como em um bloco de post-its."""
+class PaperLayout(Gtk.LayoutManager):
+    """O papel ocupa o tamanho que o mural escolheu, mesmo menor que o pedido pelo conteúdo."""
 
     def __init__(self, resized: Callable[[], None]):
         super().__init__()
         self._resized = resized
 
-    def do_get_request_mode(self, _widget: Gtk.Widget) -> Gtk.SizeRequestMode:
-        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
-
     def do_measure(self, widget: Gtk.Widget, orientation: Gtk.Orientation,
-                   for_size: int) -> tuple[int, int, int, int]:
+                   _for_size: int) -> tuple[int, int, int, int]:
         # O GTK pede que os filhos sejam medidos antes de receberem um tamanho.
         widget.get_first_child().measure(orientation, -1)
-        if orientation == Gtk.Orientation.HORIZONTAL:
-            return CARD_MIN, CARD_MIN, -1, -1
-        side = CARD_MIN if for_size < 0 else min(for_size, CARD_MAX)
-        return side, side, -1, -1
+        return 0, 0, -1, -1
 
     def do_allocate(self, widget: Gtk.Widget, width: int, height: int, baseline: int) -> None:
-        side = min(width, height, CARD_MAX)
         area = Gdk.Rectangle()
-        area.x, area.y, area.width, area.height = (width - side) // 2, 0, side, side
+        area.width, area.height = width, height
         widget.get_first_child().size_allocate(area, baseline)
         self._resized()
 
@@ -255,12 +256,12 @@ class NoteCard(NoteView):
     LAYOUT = "grid"
 
     def __init__(self, actions: Any):
-        super().__init__(actions)
+        super().__init__(actions, focusable=True, accessible_role=Gtk.AccessibleRole.LIST_ITEM)
         self.paper = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5,
                              css_classes=["note-card"], overflow=Gtk.Overflow.HIDDEN)
         self.append(self.paper)
         self._fit_source = 0
-        self.set_layout_manager(SquareLayout(self._queue_fit))
+        self.set_layout_manager(PaperLayout(self._queue_fit))
         self.connect("unrealize", lambda _widget: self._cancel_fit())
         self._title = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END,
                                 css_classes=["card-title"])
@@ -308,6 +309,18 @@ class NoteCard(NoteView):
             (self.paper.add_css_class if editing else self.paper.remove_css_class)(name)
         (self.paper.prepend if editing else self.paper.remove)(self._inline)
 
+    def measure_text(self, note: Note) -> tuple[Pango.Layout | None, int]:
+        """Texto da prévia com a fonte da nota e a altura que o cartão gasta em volta dele."""
+        if note.kind == "image":
+            return None, 0  # A imagem preenche o espaço que houver.
+        apply_look(self.paper, note, card=True)
+        self._text.set_markup(card_markup(note))
+        layout = self._text.get_layout().copy()
+        layout.set_height(-1)
+        layout.set_ellipsize(Pango.EllipsizeMode.NONE)
+        vertical = Gtk.Orientation.VERTICAL
+        return layout, self.paper.measure(vertical, -1)[0] - self._preview.measure(vertical, -1)[0]
+
     def _queue_fit(self) -> None:
         """Mudar o texto durante a distribuição do espaço pediria outra; por isso, logo depois."""
         if not self._fit_source and self._fitting_lines() != self._text.get_lines():
@@ -326,25 +339,20 @@ class NoteCard(NoteView):
     def _fitting_lines(self) -> int:
         """Quantas linhas inteiras cabem; a última termina em reticências."""
         height = self._preview.get_height()
-        line = self._text.create_pango_layout("Àg").get_pixel_size()[1]
-        return max(1, height // line) if height > 0 and line > 0 else self._text.get_lines()
+        # Sem arredondar: uma fração por linha já esconderia a última de um texto longo.
+        line = self._text.create_pango_layout("Àg").get_size()[1]
+        return max(1, height * Pango.SCALE // line) if height > 0 and line > 0 else self._text.get_lines()
 
     def refresh(self) -> None:
         super().refresh()
         note = self.item.note
         apply_look(self.paper, note, card=True)
-        title = display_title(note)
-        self._title.set_label(title)
+        self._title.set_label(display_title(note))
         texture = thumbnail(note.data.get("image", "")) if note.kind == "image" else None
         self._picture.set_paintable(texture)
         self._picture.set_visible(texture is not None)
         self._preview.set_visible(texture is None)
-        markup = preview_markup(note)
-        # Sem título próprio, a primeira linha já aparece no cabeçalho.
-        if note.kind in ("text", "reminder") and note.body.strip() == title:
-            markup = ""
-        # Palavras longas quebram sem ganhar um hífen que não existe no texto.
-        self._text.set_markup(f'<span insert_hyphens="false">{markup}</span>')
+        self._text.set_markup(card_markup(note))
         icon, state = display_state(note, self.actions.notes_hidden)
         # Na área de trabalho é o caso comum; só o que foge dele merece um sinal.
         self._icon.set_visible(bool(icon) and icon != "video-display-symbolic")
@@ -382,7 +390,7 @@ class NoteRow(NoteView):
         self.append(self._summary)
         # Editada na lista, a nota se abre no lugar da linha.
         self._sheet = Gtk.Box(css_classes=["note-card", "note", "active", "editing"],
-                              height_request=CARD_MIN, overflow=Gtk.Overflow.HIDDEN)
+                              height_request=SHEET_HEIGHT, overflow=Gtk.Overflow.HIDDEN)
 
     def _show_editor(self, editing: bool) -> None:
         if editing:

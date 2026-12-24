@@ -12,9 +12,10 @@ from ..i18n import _, ngettext
 from ..models import KIND_LABELS, KINDS, Note, painted
 from ..notebook import SECTIONS
 from . import dialogs
-from .cards import NoteCard, NoteItem, NoteRow, NoteView
+from .cards import NoteItem, NoteRow, NoteView
 from .inline_editor import InlineEditor
 from .looks import look_sheet
+from .mural import Mural
 from .pickers import ColorPicker
 from .pride import PrideCorner
 from .send_button import Sender
@@ -263,13 +264,10 @@ class MainWindow(Adw.ApplicationWindow):
         for widget in (self._title, self._summary, self._empty_trash):
             self._heading.append(widget)
 
-        self._grid = Gtk.GridView(
-            model=Gtk.NoSelection(model=self._store), factory=self._factory(NoteCard),
-            min_columns=1, max_columns=12, css_classes=["notes-grid"],
-        )
+        self._grid = Mural(self._store, self)
         self._list = Gtk.ListView(
-            model=Gtk.NoSelection(model=self._store), factory=self._factory(NoteRow),
-            css_classes=["notes-list"],
+            model=Gtk.NoSelection(model=self._store), factory=self._row_factory(),
+            css_classes=["notes-list"], single_click_activate=True,
         )
         self._empty = Adw.StatusPage(css_classes=["compact"], vexpand=True)
         self._empty_action = Gtk.Button(halign=Gtk.Align.CENTER, css_classes=["pill"])
@@ -278,12 +276,12 @@ class MainWindow(Adw.ApplicationWindow):
         self._stack = Gtk.Stack(vexpand=True, transition_duration=120,
                                 transition_type=Gtk.StackTransitionType.CROSSFADE)
         for name, view in (("grid", self._grid), ("list", self._list)):
-            view.set_single_click_activate(True)
             view.connect("activate", lambda _v, position: self._activated(position))
             scroller = Gtk.ScrolledWindow(child=view, hscrollbar_policy=Gtk.PolicyType.NEVER)
             for signal in ("changed", "value-changed"):
                 scroller.get_vadjustment().connect(signal, lambda _a: self._corner.queue_check())
             self._stack.add_named(scroller, name)
+        self._grid.follow(self._grid.get_ancestor(Gtk.ScrolledWindow).get_vadjustment())
         self._stack.add_named(self._empty, "empty")
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -307,9 +305,9 @@ class MainWindow(Adw.ApplicationWindow):
         view.add_controller(outside)
         return view
 
-    def _factory(self, widget_class: type) -> Gtk.SignalListItemFactory:
+    def _row_factory(self) -> Gtk.SignalListItemFactory:
         factory = Gtk.SignalListItemFactory()
-        factory.connect("setup", lambda _f, cell: cell.set_child(widget_class(self)))
+        factory.connect("setup", lambda _f, cell: cell.set_child(NoteRow(self)))
         factory.connect("bind", lambda _f, cell: cell.get_child().bind(cell.get_item()))
         factory.connect("unbind", lambda _f, cell: cell.get_child().unbind())
         return factory
@@ -657,6 +655,7 @@ class MainWindow(Adw.ApplicationWindow):
             items.append(item)
         self._items = {item.note.id: item for item in items}
         self._replace_items(items)
+        self._grid.update()
         self._show_sidebar()
         self._show_heading(len(notes), bool(text or self._kind or self._color))
         self._more.set_menu_model(self._more_menu())
@@ -811,7 +810,9 @@ class MainWindow(Adw.ApplicationWindow):
             self.finish_editing()
             if self.selecting:
                 self.stop_selecting()
+            self._grid.hold()
             self._editing = note_id
+            self._grid.update()
         item = self._items[note_id]
         self._wants_focus = True
         # Rolar antes garante que o cartão exista para receber o editor. Na lista, a linha cresce
@@ -843,6 +844,7 @@ class MainWindow(Adw.ApplicationWindow):
             return
         focus = self.get_focus()
         inside = bool(focus and focus.get_ancestor(InlineEditor))
+        self._grid.release(note_id if inside else "")
         self.notebook.flush()
         if item := self._items.get(note_id):
             if inside:
