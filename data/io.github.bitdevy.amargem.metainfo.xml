@@ -25,6 +25,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.7" date="2026-12-24">
+      <description>
+        <p>Fundo liso, com as cores do Entrelinhas, e uma cor diferente para cada nota nova.</p>
+      </description>
+    </release>
     <release version="0.2.6" date="2026-12-24">
       <description>
         <p>Cartões do mural mais próximos de um post-it, que crescem com o texto para baixo e para o lado.</p>

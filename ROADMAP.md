@@ -1,6 +1,6 @@
 # Situação do projeto
 
-Atualizado em 24 de dezembro de 2026, na versão 0.2.6.
+Atualizado em 24 de dezembro de 2026, na versão 0.2.7.
 
 ## Implementado
 
@@ -16,7 +16,7 @@ Atualizado em 24 de dezembro de 2026, na versão 0.2.6.
 
 ## Pendente
 
-- O outro lado da sincronização: a versão estável do Entrelinhas ainda não lê `sync.json` nem tem o botão para enviar textos. O contrato está em `docs/integracao-entrelinhas.md`.
+- Conferir a sincronização e o envio de textos com o Entrelinhas 2.4.12, o primeiro a conhecer o contrato, ainda em prévia. O contrato está em `docs/integracao-entrelinhas.md`.
 - Desfoque nas janelas do estilo Vidro. O GTK não oferece esse recurso no Wayland.
 - Cantos arredondados no desfoque da extensão.
 - Traduções. As mensagens já passam por `gettext`; faltam os catálogos.
@@ -40,6 +40,11 @@ Atualizado em 24 de dezembro de 2026, na versão 0.2.6.
 - Lembretes usam o relógio do sistema (`timerfd`), que acorda corretamente depois de suspender.
 
 ## Testes
+
+Feitos na 0.2.7, em um GNOME Shell 51 isolado, sem tela física, com perfil temporário e desenho por software:
+
+- Fundo do mural comparado, ponto a ponto, com o CSS do Entrelinhas nas seis atmosferas.
+- Cor das notas criadas por Ctrl+Alt+N, menu do indicador, texto copiado, botão e menu do mural, e de novo a primeira cor com notas só na lixeira.
 
 Feitos na 0.2.6, em um GNOME Shell 51 isolado, sem tela física, com perfil temporário e desenho por software:
 
@@ -116,4 +121,4 @@ Ainda por fazer:
 
 1. Usar no dia a dia por algumas semanas e corrigir o que aparecer.
 2. Validar a instalação do `.deb` e a extensão em uma sessão real.
-3. Levar o contrato de sincronização e envio ao Entrelinhas.
+3. Conferir a integração com o Entrelinhas 2.4.12.

@@ -2,6 +2,13 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## 0.2.7 - 2026-12-24
+
+- Fundo da janela principal em cor lisa, a mesma do Entrelinhas em cada atmosfera. O arco-íris do Pride continua no canto.
+- A primeira nota é amarela, e cada nota nova recebe uma cor da paleta, diferente da anterior. Vale como primeira a nota criada quando não há outra fora da lixeira; as arquivadas contam. Modelos, cópias e importações mantêm a cor que já têm.
+- **Variar as cores** substitui **Alternar cores** nas configurações e vem ligado. Desligado, todas as notas novas usam a cor inicial.
+- O estilo de fábrica das notas novas volta a ser Papel, que mostra a cor. Quem já usava o aplicativo continua com o estilo que estava em uso; no Atmosfera, a nota segue o tema, e a cor só aparece ao trocar de estilo.
+
 ## 0.2.6 - 2026-12-24
 
 - Cartões do mural um pouco mais baixos, mais próximos de um post-it.

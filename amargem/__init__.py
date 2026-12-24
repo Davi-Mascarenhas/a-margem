@@ -1,6 +1,6 @@
 """À Margem: pequenas anotações para grandes ideias."""
 
-__version__ = "0.2.6"
+__version__ = "0.2.7"
 
 APP_NAME = "À Margem"
 APP_ID = "io.github.bitdevy.amargem"
