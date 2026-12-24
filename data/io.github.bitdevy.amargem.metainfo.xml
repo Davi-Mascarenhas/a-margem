@@ -25,6 +25,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.6" date="2026-12-24">
+      <description>
+        <p>Cartões do mural mais próximos de um post-it, que crescem com o texto para baixo e para o lado.</p>
+      </description>
+    </release>
     <release version="0.2.5" date="2026-12-24">
       <description>
         <p>Cartões quadrados e edição direta no mural, notas sempre atrás das janelas e diálogos de atualização do próprio aplicativo.</p>

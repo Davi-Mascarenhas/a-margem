@@ -2,6 +2,12 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## 0.2.6 - 2026-12-24
+
+- Cartões do mural um pouco mais baixos, mais próximos de um post-it.
+- O cartão cresce com o texto: primeiro para baixo e, se for longo, para o lado, ocupando duas colunas. Um texto de 1.200 caracteres aparece inteiro em uma janela de tamanho normal; o que passa do limite termina em reticências e rola durante a edição.
+- Durante a edição, os outros cartões não trocam de coluna.
+
 ## 0.2.5 - 2026-12-24
 
 - Cartões do mural quadrados, como post-its.
