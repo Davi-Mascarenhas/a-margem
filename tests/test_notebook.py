@@ -1,6 +1,8 @@
 import sqlite3
+import tempfile
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 from unittest import mock
 
 from gi.repository import GLib
@@ -9,6 +11,7 @@ from amargem import images, reminders
 from amargem.config import Config
 from amargem.models import KINDS, STYLES, new_item
 from amargem.notebook import Notebook
+from amargem.palette import COLORS
 from amargem.storage import Storage
 
 from base import PNG, ProfileTestCase
@@ -63,6 +66,49 @@ class NotebookTest(NotebookTestCase):
             (note.color, note.style, note.display_mode, note.font_family, note.font_size, note.opacity),
             ("#DCE9F7", "glass", "floating", "serif", 18, 0.8),
         )
+
+    def test_first_note_is_yellow_and_the_next_ones_vary(self):
+        yellow, codes = "#FFF0B8", {code for code, _name in COLORS}
+        first = self.notebook.create()
+        self.assertEqual((first.color, first.style), (yellow, "paper"))
+        colors = [first.color, *(self.notebook.create().color for _index in range(60))]
+        self.assertTrue(set(colors) <= codes)
+        self.assertGreater(len(set(colors)), 4)
+        self.assertTrue(all(one != other for one, other in zip(colors, colors[1:])))
+
+    def test_only_the_trash_does_not_count_as_a_note(self):
+        first = self.notebook.create()
+        self.notebook.update(first.id, is_archived=True)
+        archived = self.notebook.create()
+        self.assertNotEqual(archived.color, "#FFF0B8")
+        for note in (first, archived):
+            self.notebook.trash([note.id])
+        self.assertEqual(self.notebook.create().color, "#FFF0B8")
+
+    def test_every_way_of_creating_varies_the_color(self):
+        self.notebook.create()
+        file = Path(self.enterContext(tempfile.TemporaryDirectory())) / "ideia.md"
+        file.write_text("uma ideia", "utf-8")
+        ways = {
+            "text": lambda: self.notebook.create_from_text("ideia"),
+            "link": lambda: self.notebook.create_from_text("https://gnome.org"),
+            "received": lambda: self.notebook.receive("ideia", source="entrelinhas"),
+            "linked": lambda: self.notebook.create_linked(file),
+        }
+        for name, create in ways.items():
+            with self.subTest(way=name), mock.patch("random.choice", side_effect=max) as chosen:
+                previous = max(self.notebook.query("all"), key=lambda note: note.created_at)
+                note = create()
+                chosen.assert_called_once()
+                self.assertNotEqual(note.color, previous.color)
+
+    def test_a_given_color_or_a_single_color_is_respected(self):
+        first = self.notebook.create(color="#DCEBD5")
+        self.assertEqual(first.color, "#DCEBD5")
+        self.assertEqual(self.notebook.duplicate(first.id).color, "#DCEBD5")
+        self.assertEqual(self.notebook.create_from_template("reuniao").color, "#DCE9F7")
+        self.notebook.config.update({"vary_colors": False, "default_color": "#F9DFC9"})
+        self.assertEqual({self.notebook.create().color for _index in range(5)}, {"#F9DFC9"})
 
     def test_typing_is_saved_automatically(self):
         note = self.notebook.create()

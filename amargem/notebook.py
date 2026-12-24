@@ -1,6 +1,7 @@
 """Regras das anotações. Único ponto de escrita usado pela interface e pelo D-Bus."""
 
 import logging
+import random
 from collections.abc import Callable, Iterable
 from datetime import datetime
 from pathlib import Path
@@ -122,14 +123,10 @@ class Notebook(GObject.Object):
         config = self.config
         kind = kind or config["default_kind"]
         width, height = DEFAULT_SIZES[kind]
-        color = config["default_color"]
-        if config["rotate_colors"] and "color" not in values:
-            palette = [code for code, _name in COLORS[:7]]
-            color = palette[len(self.storage.all()) % len(palette)]
         base = {
             "kind": kind,
             "data": default_data(kind),
-            "color": color,
+            "color": values["color"] if "color" in values else self._new_color(),
             "style": config["default_style"],
             "opacity": config["default_opacity"],
             "font_family": "mono" if kind == "code" else config["default_font"],
@@ -145,6 +142,18 @@ class Notebook(GObject.Object):
         self.emit("note-added", note.id)
         self.reschedule()
         return note
+
+    def _new_color(self) -> str:
+        """A primeira nota tem a cor inicial, amarela de fábrica; as outras variam.
+
+        Vale como primeira a nota criada quando não há outra fora da lixeira. As arquivadas contam
+        como existentes.
+        """
+        notes = self.storage.all()
+        if not self.config["vary_colors"] or all(note.is_deleted for note in notes):
+            return self.config["default_color"]
+        previous = max(notes, key=lambda note: note.created_at).color
+        return random.choice([code for code, _name in COLORS if code != previous])
 
     def create_from_text(self, text: str, title: str = "", **values: Any) -> Note:
         """Cria a nota mais adequada a um texto recebido de fora."""

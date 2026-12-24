@@ -264,14 +264,7 @@ class OnboardingWindow(AuxiliaryWindow):
                 size=values["default_font_size"]))
         if "cursor" in values:
             labels.append(CURSOR_LABELS[values["cursor"]])
-        if labels and self._restyles:
-            labels.append(_("Novas notas: Atmosfera"))
         return labels
-
-    @property
-    def _restyles(self) -> bool:
-        """Quem atualiza passa a criar notas na atmosfera importada; as existentes não mudam."""
-        return self._invite and self.config["default_style"] != "atmosphere"
 
     def _choices(self) -> list[tuple[str, str, str]]:
         both = _("Os dois acompanham o mesmo tema, fonte e cursor, e cada nota ganha uma seta que "
@@ -317,8 +310,6 @@ class OnboardingWindow(AuxiliaryWindow):
             return False
         if chosen == "import":
             self.config.update(to_local(self._theirs))
-        if self._theirs and self._restyles:
-            self.config["default_style"] = "atmosphere"
         return True
 
     def _warn(self, message: str) -> None:

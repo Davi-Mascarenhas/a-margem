@@ -20,8 +20,8 @@ DEFAULTS: dict[str, Any] = {
     "close_behavior": "background",
     "default_kind": "text",
     "default_color": "#FFF0B8",
-    "rotate_colors": False,
-    "default_style": "atmosphere",
+    "vary_colors": True,
+    "default_style": "paper",
     "default_font": "sans",
     "default_font_size": 14,
     "cursor": "thin",
@@ -64,18 +64,6 @@ RANGES: dict[str, tuple[float, float]] = {
 }
 
 
-def _upgrade(stored: dict[str, Any]) -> dict[str, Any]:
-    """Leva à Atmosfera quem usava o visual de fábrica da 0.1; escolhas próprias ficam como estão."""
-    if "settings_version" in stored:
-        return stored
-    factory = {"default_style": "paper", "default_color": "#FFF0B8", "rotate_colors": False}
-    untouched = all(stored.get(name, value) == value for name, value in factory.items())
-    if untouched:
-        return {name: value for name, value in stored.items() if name != "default_style"}
-    # Sem estilo gravado, valia o Papel.
-    return {"default_style": "paper", **stored}
-
-
 def clean(name: str, value: Any) -> Any:
     default = DEFAULTS[name]
     if name in CHOICES:
@@ -113,7 +101,7 @@ class Config:
             log.warning("Configurações ilegíveis; usando os valores padrão.")
             return
         if isinstance(stored, dict):
-            self.values.update(_valid(_upgrade(stored)))
+            self.values.update(_valid(stored))
 
     def __getitem__(self, name: str) -> Any:
         return self.values[name]
@@ -134,7 +122,7 @@ class Config:
 
     def replace(self, stored: dict[str, Any]) -> None:
         """Aplica preferências de um backup, ignorando chaves que não existem mais."""
-        self.update({**DEFAULTS, **_valid(_upgrade(stored))})
+        self.update({**DEFAULTS, **_valid(stored)})
 
     def connect(self, listener: Callable[[str], None]) -> Callable[[], None]:
         self._listeners.append(listener)

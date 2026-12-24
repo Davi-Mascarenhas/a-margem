@@ -261,8 +261,8 @@ class PreferencesDialog(InstantDialog):
                 _("Aparência das novas notas"),
                 self._choice("default_style", _("Estilo"), {s: STYLE_LABELS[s] for s in STYLES}),
                 self._color_row(),
-                self._switch("rotate_colors", _("Alternar cores"),
-                             _("Cada nota nova recebe a próxima cor da paleta")),
+                self._switch("vary_colors", _("Variar as cores"),
+                             _("Cada nota nova recebe uma cor diferente da anterior")),
                 self._range("default_opacity", _("Opacidade"), round(MIN_OPACITY * 100), 100, "%",
                             step=5, scale=100),
                 description=_("As notas existentes não mudam."),
@@ -401,11 +401,13 @@ class PreferencesDialog(InstantDialog):
         row = SettingRow(_("Cor inicial"), control=colors)
 
         def show(name: str) -> None:
-            if name in ("default_color", "default_style"):
+            if name in ("default_color", "default_style", "vary_colors"):
                 style = self.config["default_style"]
                 colors.select(self.config["default_color"])
                 colors.set_style(style)
-                row.set_subtitle(COLOR_HINTS.get(style, ""))
+                first = _("Só na primeira nota; as seguintes variam") \
+                    if self.config["vary_colors"] else ""
+                row.set_subtitle(COLOR_HINTS.get(style, first))
 
         show("default_color")
         stop = self.config.connect(show)

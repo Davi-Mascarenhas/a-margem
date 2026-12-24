@@ -26,8 +26,7 @@ class AtmosphereTest(NotebookTestCase):
                     self.assertGreaterEqual(palette.contrast(ink, ground), 4.5)
 
     def test_notes_in_the_atmosphere_follow_it(self):
-        note = self.notebook.create(body="nova")
-        self.assertEqual(note.style, "atmosphere")
+        note = self.notebook.create(body="nova", style="atmosphere")
         for look in atmosphere.ATMOSPHERES.values():
             atmosphere.set_current(look.name)
             result = palette.appearance(note.color, note.style, 1.0)
@@ -49,20 +48,16 @@ class UpgradeTest(NotebookTestCase):
         paths.config_path().write_text(json.dumps(stored), "utf-8")
         return Config()
 
-    def test_factory_look_moves_to_the_atmosphere(self):
-        config = self.upgraded(theme="dark", default_style="paper", default_color="#FFF0B8",
-                               rotate_colors=False, entrelinhas_suggested=True)
-        self.assertEqual((config["theme"], config["default_style"]), ("dark", "atmosphere"))
+    def test_factory_look_is_paper_and_old_keys_are_dropped(self):
+        config = self.upgraded(theme="dark", rotate_colors=False, entrelinhas_suggested=True)
+        self.assertEqual((config["theme"], config["default_style"]), ("dark", "paper"))
+        self.assertTrue(config["vary_colors"])
         self.assertFalse(config["sync_offered"])
+        self.assertNotIn("rotate_colors", config.values)
 
     def test_own_choices_are_kept(self):
-        for choice in ({"default_style": "glass"}, {"default_color": "#DCEBD5"},
-                       {"rotate_colors": True, "default_style": "paper"}):
+        for choice in ({"default_style": "glass"}, {"default_style": "atmosphere"},
+                       {"default_color": "#DCEBD5"}, {"vary_colors": False}):
             with self.subTest(choice=choice):
                 config = self.upgraded(**choice)
-                self.assertEqual(config["default_style"], choice.get("default_style", "paper"))
-
-    def test_paper_chosen_after_the_upgrade_stays(self):
-        config = self.upgraded(default_style="paper", default_color="#FFF0B8")
-        config["default_style"] = "paper"
-        self.assertEqual(Config()["default_style"], "paper")
+                self.assertEqual({name: config[name] for name in choice}, choice)
