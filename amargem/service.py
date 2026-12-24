@@ -48,6 +48,7 @@ INTROSPECTION = f"""
     <method name="OpenCentral"/>
     <method name="Quit"/>
     <method name="OpenNote"><arg name="id" type="s" direction="in"/></method>
+    <method name="EditNote"><arg name="id" type="s" direction="in"/><arg name="window" type="s" direction="out"/></method>
     <method name="CreateNoteFromClipboard"><arg name="text" type="s" direction="in"/><arg name="id" type="s" direction="out"/></method>
     <method name="CreateNoteFromExternal">
       <arg name="text" type="s" direction="in"/><arg name="title" type="s" direction="in"/>
@@ -62,7 +63,6 @@ INTROSPECTION = f"""
     <signal name="NotesChanged"/>
     <signal name="NoteUpdated"><arg name="id" type="s"/><arg name="note" type="s"/></signal>
     <signal name="NoteDeleted"><arg name="id" type="s"/></signal>
-    <signal name="NoteFocused"><arg name="id" type="s"/></signal>
     <signal name="VisibilityChanged"><arg name="visible" type="b"/></signal>
     <signal name="SettingsChanged"><arg name="settings" type="s"/></signal>
     <signal name="WindowsChanged"><arg name="windows" type="s"/></signal>
@@ -111,6 +111,7 @@ class Service:
         *,
         open_central: Callable[[], None],
         open_note: Callable[[str], None],
+        edit_note: Callable[[str], str],
         list_windows: Callable[[], dict[str, Any]],
         shell_changed: Callable[[bool], None],
         quit_app: Callable[[], None],
@@ -120,6 +121,7 @@ class Service:
         self.notebook = notebook
         self.open_central = open_central
         self.open_note = open_note
+        self.edit_note = edit_note
         self.list_windows = list_windows
         self.shell_changed = shell_changed
         self.quit_app = quit_app
@@ -197,8 +199,6 @@ class Service:
     def windows_changed(self) -> None:
         self.signal("WindowsChanged", "(s)", _dump(self.list_windows()))
 
-    def focus_note(self, note_id: str) -> None:
-        self.signal("NoteFocused", "(s)", note_id)
 
     def _settings(self) -> str:
         look = current()
@@ -314,6 +314,10 @@ class Service:
     def _do_OpenNote(self, note_id: str) -> None:
         self.notebook.get(note_id)
         self.open_note(note_id)
+
+    def _do_EditNote(self, note_id: str) -> GLib.Variant:
+        self.notebook.get(note_id)
+        return GLib.Variant("(s)", (self.edit_note(note_id),))
 
     def _do_CreateNoteFromClipboard(self, text: str) -> GLib.Variant:
         if not text.strip():

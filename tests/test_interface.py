@@ -2,6 +2,7 @@
 
 import unittest
 import warnings
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
@@ -248,23 +249,133 @@ class CentralTest(InterfaceTestCase):
         window._open(self.notebook.get(note.id))
         self.assertEqual(self.app.opened, [])
 
-    def test_hidden_notes_are_only_shown_with_permission(self):
-        note = self.notebook.create("text")
+    def card(self, window, note_id):
+        """Cartão montado à parte: sem janela na tela, o mural não cria os dele."""
+        from amargem.ui.cards import NoteCard
+
+        card = NoteCard(window)
+        card.bind(window._items[note_id])
+        self.addCleanup(lambda: card.item and card.unbind())
+        return card
+
+    def test_clicking_edits_in_the_card_without_other_windows(self):
+        note = self.notebook.create("text", title="Ideia", body="antes")
+        self.notebook.config["notes_hidden"] = True  # O mural não depende da área de trabalho.
         window = self.central()
-        self.notebook.config["notes_hidden"] = True
-        window._open(note)  # Sem a extensão, só a janela desta nota aparece.
-        self.assertEqual(self.app.opened, [note.id])
-        self.app.shell_active = True
-        for answer, hidden, opened in (("cancel", True, 1), ("show", False, 2)):
-            shown = []
-            with mock.patch.object(
-                Adw.AlertDialog, "present", lambda dialog, _parent: shown.append(dialog)
-            ):
+        card = self.card(window, note.id)
+        window._open(note)
+        editor = card._inline
+        self.assertIsNotNone(editor)
+        self.assertTrue(window.get_focus().is_ancestor(window._grid))
+        self.assertFalse(card._body.get_visible())
+        editor.editor.buffer.set_text("depois")
+        editor._title.set_text("Novo título")
+        window.finish_editing()
+        self.assertIsNone(card._inline)
+        self.assertTrue(card._body.get_visible())
+        saved = self.notebook.storage.get(note.id)
+        self.assertEqual((saved.title, saved.body), ("Novo título", "depois"))
+        self.assertEqual(self.app.opened, [])
+        self.assertTrue(self.notebook.config["notes_hidden"])
+
+    def test_both_sides_follow_each_other_while_editing(self):
+        note = self.notebook.create("text", body="um")
+        window = self.central()
+        card = self.card(window, note.id)
+        window._open(note)
+        buffer = card._inline.editor.buffer
+        buffer.place_cursor(buffer.get_iter_at_offset(1))
+        # A extensão grava pelo mesmo caminho do serviço D-Bus.
+        self.notebook.save(note.id, body="um dois")
+        window.refresh()
+        self.assertEqual(card._inline.editor.text, "um dois")
+        self.assertEqual(buffer.get_property("cursor-position"), 1)
+        buffer.place_cursor(buffer.get_end_iter())
+        self.notebook.save(note.id, body="um dois e")
+        window.refresh()
+        self.assertEqual(buffer.get_property("cursor-position"), 9)
+        announced = []
+        self.notebook.connect("note-updated", lambda _n, _id, changed: announced.append(changed))
+        buffer.insert(buffer.get_end_iter(), " três")
+        self.notebook.flush()
+        self.assertIn("body", announced[0])
+        self.assertEqual(self.notebook.get(note.id).body, "um dois e três")
+
+    def test_card_stays_put_while_it_is_edited(self):
+        first, second = (self.notebook.create("text", title=title) for title in ("a", "b"))
+        for note, moment in ((first, 100), (second, 200)):
+            self.notebook.storage.connection.execute(
+                "UPDATE notes SET updated_at = ? WHERE id = ?", (moment, note.id))
+        window = self.central()
+        self.assertEqual(self.shown(window), ["b", "a"])
+        window._open(self.notebook.get(first.id))
+        self.notebook.edit(first.id, body="mais nova agora")
+        self.notebook.flush()
+        window.refresh()
+        self.assertEqual(self.shown(window), ["b", "a"])
+        window.finish_editing()
+        window.refresh()
+        self.assertEqual(self.shown(window), ["a", "b"])
+
+    def test_editing_ends_when_the_note_leaves(self):
+        window = self.central()
+        for leave in (lambda ids: self.notebook.trash(ids), lambda ids: self.notebook.archive(ids)):
+            note = self.notebook.create("text")
+            window.refresh()
+            window._open(note)
+            self.assertTrue(window.edits(note.id, "grid"))
+            leave([note.id])
+            window.refresh()
+            self.assertFalse(window.edits(note.id, "grid"))
+
+    def test_new_note_is_found_past_the_filters(self):
+        window = self.central()
+        window.search.set_text("nada disso")
+        window._sections.select_row(window._rows["favorites"])
+        note = self.notebook.create("text")
+        window.edit_note(note.id)
+        self.assertEqual((window._section, window.search.get_text()), ("all", ""))
+        self.assertTrue(window.edits(note.id, "grid"))
+        self.assertFalse(window.edits(note.id, "list"))
+
+    def test_every_kind_can_be_edited_in_the_mural(self):
+        from amargem.ui.cards import NoteRow
+
+        window = self.central()
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                note = self.notebook.create(kind, body="**a**", data={"preview": True})
+                window.refresh()
                 window._open(note)
-            self.assertEqual((self.notebook.config["notes_hidden"], len(self.app.opened)), (True, 1))
-            shown[0].emit("response", answer)
-            self.assertEqual(
-                (self.notebook.config["notes_hidden"], len(self.app.opened)), (hidden, opened))
+                card = self.card(window, note.id)
+                self.assertIsNotNone(card._inline)
+                self.notebook.config["layout"] = "list"
+                self.assertIsNone(card._inline)
+                window._open(note)
+                row = NoteRow(window)
+                row.bind(window._items[note.id])
+                self.assertIsNotNone(row._inline)
+                row.unbind()
+                self.assertIsNone(row._inline)
+                self.notebook.config["layout"] = "grid"
+        # O Markdown formatado na área de trabalho continua formatado lá.
+        self.assertTrue(self.notebook.get(note.id).data.get("preview"))
+
+    def test_cards_are_square(self):
+        from amargem.ui.cards import CARD_MAX, CARD_MIN
+
+        long = "palavra " * 400
+        note = self.notebook.create("text", title="Longa", body=long)
+        window = self.central()
+        card = self.card(window, note.id)
+        for width in (CARD_MIN, 260, CARD_MAX, 420):
+            height = card.measure(Gtk.Orientation.VERTICAL, width)[0]
+            self.assertEqual(height, min(width, CARD_MAX))
+            card.allocate(width, height, -1, None)
+            area = card.paper.compute_bounds(card)[1]
+            self.assertEqual((area.get_width(), area.get_height()), (height, height))
+        window._open(note)
+        self.assertEqual(card.measure(Gtk.Orientation.VERTICAL, 260)[0], 260)
 
     def test_every_preview_can_be_drawn(self):
         from amargem.ui.cards import NoteCard, NoteItem, NoteRow
@@ -338,17 +449,42 @@ class CentralTest(InterfaceTestCase):
         links = [row.get_subtitle() for row in descendants(self.about()[0], SettingRow)]
         self.assertEqual(links, ["github.com/Davi-Mascarenhas/a-margem"])
 
+    @contextmanager
+    def asking(self):
+        """As perguntas são caixas do próprio aplicativo; nenhuma chega a ser desenhada."""
+        from amargem.ui.modal import AskDialog
+
+        shown = []
+        with mock.patch.object(AskDialog, "appear", lambda dialog, _parent: shown.append(dialog)), \
+                mock.patch.object(AskDialog, "close", lambda dialog: dialog.emit("closed")):
+            yield shown
+
+    def test_password_is_announced_before_the_system_asks(self):
+        updater = self.app.updater
+        updater.release = Release(Version.parse("9.0.0"), "Novidades", False, "", 1, "")
+        with mock.patch("amargem.updates.can_install", return_value=True), \
+                self.asking() as shown, mock.patch.object(updater, "apply") as apply:
+            page, control = self.about()
+            updater._show("available")
+            control._apply.emit("clicked")
+            apply.assert_not_called()
+            text = " ".join(label.get_label() for label in descendants(shown[0].get_child(), Gtk.Label))
+            self.assertIn("senha", text)
+            shown[0].buttons["apply"].emit("clicked")
+            apply.assert_called_once_with()
+            # Quem cancelou só a senha tenta de novo sem repetir a pergunta.
+            updater._show("ready")
+            control._apply.emit("clicked")
+            self.assertEqual((len(shown), apply.call_count), (1, 2))
+
     def test_nothing_is_fetched_without_permission(self):
         with mock.patch("amargem.updates._open", side_effect=AssertionError("rede")) as network:
             _page, control = self.about()
             self.assertFalse(control._apply.get_visible())
-            shown = []
-            with mock.patch.object(
-                Adw.AlertDialog, "present", lambda dialog, _parent: shown.append(dialog)
-            ), mock.patch.object(self.app.updater, "check") as check:
-                for answer, checks in (("cancel", 0), ("close", 0), ("accept", 1)):
+            with self.asking() as shown, mock.patch.object(self.app.updater, "check") as check:
+                for answer, checks in (("cancel", 0), (None, 0), ("allow", 1)):
                     control._check.emit("clicked")
-                    shown[-1].emit("response", answer)
+                    shown[-1].buttons[answer].emit("clicked") if answer else shown[-1].close()
                     self.assertEqual(check.call_count, checks)
         network.assert_not_called()
 
@@ -361,18 +497,17 @@ class CentralTest(InterfaceTestCase):
             updater._show("available")
             self.assertTrue(control._warning.get_visible())
             self.assertIn("primary", control._wait.get_css_classes())
-            shown = []
-            with mock.patch.object(
-                Adw.AlertDialog, "present", lambda dialog, _parent: shown.append(dialog)
-            ), mock.patch.object(updater, "apply") as apply:
+            with self.asking() as shown, mock.patch.object(updater, "apply") as apply:
                 control._apply.emit("clicked")
-                self.assertEqual(shown[0].get_default_response(), "cancel")
-                shown[0].emit("response", "close")
+                self.assertTrue(shown[0].buttons["wait"].has_css_class("primary"))
+                shown[0].close()
                 apply.assert_not_called()
                 self.assertEqual(updater.phase, "available")
-                shown[0].emit("response", "accept")
+                control._apply.emit("clicked")
+                shown[1].buttons["apply"].emit("clicked")
                 apply.assert_called_once_with()
-                shown[0].emit("response", "cancel")
+                control._apply.emit("clicked")
+                shown[2].buttons["wait"].emit("clicked")
             self.assertEqual((updater.phase, updater.release), ("waiting", None))
             self.assertFalse(control._apply.get_visible())
 

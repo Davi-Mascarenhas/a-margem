@@ -91,34 +91,32 @@ class FallbackTest(WindowTestCase):
 
 
 class EditTest(WindowTestCase):
-    """Clicar em uma nota no mural leva à própria nota, e não a uma janela à parte."""
+    """Escrever acontece no mural ou em janela; a nota da área de trabalho nunca é erguida."""
 
     def setUp(self):
         super().setUp()
-        self.focused = []
-        self.app.service.focus_note = self.focused.append
         self.app.open_note = mock.Mock()
+        self.app.open_central = mock.Mock()
+        self.app.central = mock.Mock()
 
-    def test_desktop_note_is_focused_where_it_lives(self):
-        note = self.notes[0]
-        self.notebook.update(note.id, is_open=False, is_collapsed=True)
-        self.create_window(note.id)
-        before = self.notebook.get(note.id).updated_at
-        self.app.edit_note(note.id)
-        self.assertEqual(self.focused, [note.id])
-        self.assertEqual(self.app.note_windows, {})
+    def test_new_desktop_note_is_written_in_the_mural(self):
+        note = self.app.new_note()
+        self.app.central.edit_note.assert_called_once_with(note.id)
         self.app.open_note.assert_not_called()
-        note = self.notebook.get(note.id)
-        self.assertEqual((note.is_open, note.is_collapsed, note.updated_at), (True, False, before))
+
+    def test_shortcut_learns_which_window_to_bring(self):
+        self.app.get_dbus_object_path = lambda: "/app"
+        self.app.central.get_id.return_value = 7
+        self.assertEqual(self.app.edit_note(self.notes[0].id), "/app/window/7")
+        self.app.open_central.assert_called_once_with()
 
     def test_windows_are_only_for_who_lives_in_them(self):
-        floating = self.notebook.create(display_mode="floating")
-        self.app.edit_note(floating.id)
+        floating = self.app.new_note(display_mode="floating")
         self.app.service.shell_active = False
-        self.app.edit_note(self.notes[0].id)
+        fallback = self.app.new_note()
         self.assertEqual(self.app.open_note.mock_calls,
-                         [mock.call(floating.id), mock.call(self.notes[0].id)])
-        self.assertEqual(self.focused, [])
+                         [mock.call(floating.id), mock.call(fallback.id)])
+        self.app.central.edit_note.assert_not_called()
 
 
 class QuitTest(NotebookTestCase):

@@ -15,10 +15,14 @@ from ..content import (
 from ..i18n import _, ngettext
 from ..models import KIND_LABELS, Note, progress
 from ..reminders import parse
+from .inline_editor import InlineEditor
 from .looks import apply_look
 from .send_button import SendButton
 
 PREVIEW_LINES = 7
+PREVIEW_LIMIT = 14
+# Lado do cartão: cresce com a coluna até o tamanho de uma nota na área de trabalho.
+CARD_MIN, CARD_MAX = 220, 300
 THUMBNAIL = 480
 _thumbnails: dict[str, Gdk.Texture] = {}
 
@@ -72,13 +76,13 @@ def preview_markup(note: Note) -> str:
         items = sorted(note.data.get("items", []), key=lambda item: item["done"])
         lines = [
             f"☑ <s>{escape(item['text'])}</s>" if item["done"] else f"☐ {escape(item['text'])}"
-            for item in items[:PREVIEW_LINES]
+            for item in items[:PREVIEW_LIMIT]
         ]
         return "\n".join(lines)
     if note.kind == "links":
         return "\n".join(
             escape(link["title"] or link["url"].split("://", 1)[-1])
-            for link in note.data.get("links", [])[:PREVIEW_LINES]
+            for link in note.data.get("links", [])[:PREVIEW_LIMIT]
         )
     if note.kind == "countdown":
         if countdown_finished(note):
@@ -86,7 +90,7 @@ def preview_markup(note: Note) -> str:
         else:
             left = " ".join(f"{amount} {label}" for amount, label in countdown_parts(note))
         return f'<span size="140%">{escape(left or _("Sem data"))}</span>\n{escape(note.body)}'
-    body = "\n".join(note.body.split("\n")[: PREVIEW_LINES * 2])[:900]
+    body = "\n".join(note.body.split("\n")[:PREVIEW_LIMIT])[:900]
     if note.kind == "markdown":
         return markdown_markup(body, links=False)
     if note.kind == "code":
@@ -119,14 +123,46 @@ def footer_detail(note: Note) -> str:
     return ", ".join(note.tags)
 
 
+class SquareLayout(Gtk.LayoutManager):
+    """O cartão é quadrado: a altura acompanha a largura da coluna, como em um bloco de post-its."""
+
+    def __init__(self, resized: Callable[[], None]):
+        super().__init__()
+        self._resized = resized
+
+    def do_get_request_mode(self, _widget: Gtk.Widget) -> Gtk.SizeRequestMode:
+        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
+
+    def do_measure(self, widget: Gtk.Widget, orientation: Gtk.Orientation,
+                   for_size: int) -> tuple[int, int, int, int]:
+        # O GTK pede que os filhos sejam medidos antes de receberem um tamanho.
+        widget.get_first_child().measure(orientation, -1)
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return CARD_MIN, CARD_MIN, -1, -1
+        side = CARD_MIN if for_size < 0 else min(for_size, CARD_MAX)
+        return side, side, -1, -1
+
+    def do_allocate(self, widget: Gtk.Widget, width: int, height: int, baseline: int) -> None:
+        side = min(width, height, CARD_MAX)
+        area = Gdk.Rectangle()
+        area.x, area.y, area.width, area.height = (width - side) // 2, 0, side, side
+        widget.get_first_child().size_allocate(area, baseline)
+        self._resized()
+
+
 class NoteView(Gtk.Box):
-    """Base comum: gestos, seleção e atualização a partir do item do modelo."""
+    """Base comum: gestos, seleção, edição no lugar e atualização a partir do item do modelo."""
+
+    LAYOUT = ""
 
     def __init__(self, actions: Any, **properties: Any):
         super().__init__(**properties)
         self.actions = actions
         self.item: NoteItem | None = None
         self._handler = 0
+        self._inline: InlineEditor | None = None
+        # Onde ficam a cor da nota e os sinais de seleção.
+        self.paper: Gtk.Box = self
         self.check = Gtk.CheckButton(valign=Gtk.Align.CENTER, tooltip_text=_("Selecionar"))
         self._check_handler = self.check.connect(
             "toggled", lambda _button: actions.toggle_selection(self.item)
@@ -162,6 +198,34 @@ class NoteView(Gtk.Box):
         if self.item:
             self.item.disconnect(self._handler)
         self.item = None
+        self._stop_editing()
+
+    # Edição no lugar
+
+    def _show_editor(self, editing: bool) -> None:
+        """Troca a prévia pelo editor, ou o contrário."""
+        raise NotImplementedError
+
+    def _sync_editor(self) -> None:
+        note = self.item.note
+        if not self.actions.edits(note.id, self.LAYOUT):
+            self._stop_editing()
+            return
+        if self._inline is None:
+            self._inline = InlineEditor(
+                note, self.actions.notebook, self.actions.config, failed=self.actions.toast,
+                finished=self.actions.finish_editing)
+            self._show_editor(True)
+            if self.actions.takes_focus():
+                self._inline.focus()
+        else:
+            self._inline.update(note)
+
+    def _stop_editing(self) -> None:
+        if self._inline:
+            self._show_editor(False)
+            self._inline.close()
+            self._inline = None
 
     def refresh(self) -> None:
         note, selecting = self.item.note, self.actions.selecting
@@ -169,7 +233,7 @@ class NoteView(Gtk.Box):
             self.check.set_active(self.item.selected)
         self.check.set_visible(selecting)
         for name, active in (("selected", self.item.selected), ("selecting", selecting)):
-            (self.add_css_class if active else self.remove_css_class)(name)
+            (self.paper.add_css_class if active else self.paper.remove_css_class)(name)
         self.favorite.set_icon_name(
             "starred-symbolic" if note.is_favorite else "non-starred-symbolic"
         )
@@ -188,12 +252,16 @@ class NoteView(Gtk.Box):
 
 
 class NoteCard(NoteView):
+    LAYOUT = "grid"
+
     def __init__(self, actions: Any):
-        super().__init__(
-            actions, orientation=Gtk.Orientation.VERTICAL, spacing=5, css_classes=["note-card"],
-            height_request=140, width_request=260,
-        )
-        self.set_overflow(Gtk.Overflow.HIDDEN)
+        super().__init__(actions)
+        self.paper = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5,
+                             css_classes=["note-card"], overflow=Gtk.Overflow.HIDDEN)
+        self.append(self.paper)
+        self._fit_source = 0
+        self.set_layout_manager(SquareLayout(self._queue_fit))
+        self.connect("unrealize", lambda _widget: self._cancel_fit())
         self._title = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END,
                                 css_classes=["card-title"])
         self._close = self._button("window-close-symbolic", _("Fechar sem excluir"),
@@ -201,14 +269,18 @@ class NoteCard(NoteView):
         controls = Gtk.Box(spacing=2, css_classes=["card-actions"])
         for widget in (self.send, self.more, self._close):
             controls.append(widget)
-        header = Gtk.Box(spacing=6, height_request=26)
+        self._header = Gtk.Box(spacing=6, height_request=26)
         for widget in (self._title, controls, self.check):
-            header.append(widget)
+            self._header.append(widget)
         self._text = Gtk.Label(
             xalign=0, yalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, vexpand=True,
             hexpand=True,
             lines=PREVIEW_LINES, ellipsize=Pango.EllipsizeMode.END, valign=Gtk.Align.START,
         )
+        # A prévia não empurra o cartão, e a roda do mouse sobre ela continua rolando o mural.
+        self._preview = Gtk.ScrolledWindow(
+            child=self._text, hscrollbar_policy=Gtk.PolicyType.NEVER, can_target=False,
+            vscrollbar_policy=Gtk.PolicyType.EXTERNAL, vexpand=True)
         self._picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, vexpand=True,
                                     hexpand=True)
         self._picture.add_css_class("card-picture")
@@ -223,22 +295,50 @@ class NoteCard(NoteView):
         footer = Gtk.Box(spacing=7, css_classes=["card-meta"])
         for widget in (self._alarm, self._detail, self._pin, self._star, self._icon, self._date):
             footer.append(widget)
-        body = Gtk.Box(vexpand=True)
-        body.append(self._text)
-        body.append(self._picture)
-        for widget in (header, body, footer):
-            self.append(widget)
+        self._body = Gtk.Box(vexpand=True)
+        self._body.append(self._preview)
+        self._body.append(self._picture)
+        for widget in (self._header, self._body, footer):
+            self.paper.append(widget)
+
+    def _show_editor(self, editing: bool) -> None:
+        self._header.set_visible(not editing)
+        self._body.set_visible(not editing)
+        for name in ("note", "active", "editing"):
+            (self.paper.add_css_class if editing else self.paper.remove_css_class)(name)
+        (self.paper.prepend if editing else self.paper.remove)(self._inline)
+
+    def _queue_fit(self) -> None:
+        """Mudar o texto durante a distribuição do espaço pediria outra; por isso, logo depois."""
+        if not self._fit_source and self._fitting_lines() != self._text.get_lines():
+            self._fit_source = GLib.idle_add(self._fit)
+
+    def _fit(self) -> bool:
+        self._fit_source = 0
+        self._text.set_lines(self._fitting_lines())
+        return GLib.SOURCE_REMOVE
+
+    def _cancel_fit(self) -> None:
+        if self._fit_source:
+            GLib.source_remove(self._fit_source)
+            self._fit_source = 0
+
+    def _fitting_lines(self) -> int:
+        """Quantas linhas inteiras cabem; a última termina em reticências."""
+        height = self._preview.get_height()
+        line = self._text.create_pango_layout("Àg").get_pixel_size()[1]
+        return max(1, height // line) if height > 0 and line > 0 else self._text.get_lines()
 
     def refresh(self) -> None:
         super().refresh()
         note = self.item.note
-        apply_look(self, note, card=True)
+        apply_look(self.paper, note, card=True)
         title = display_title(note)
         self._title.set_label(title)
         texture = thumbnail(note.data.get("image", "")) if note.kind == "image" else None
         self._picture.set_paintable(texture)
         self._picture.set_visible(texture is not None)
-        self._text.set_visible(texture is None)
+        self._preview.set_visible(texture is None)
         markup = preview_markup(note)
         # Sem título próprio, a primeira linha já aparece no cabeçalho.
         if note.kind in ("text", "reminder") and note.body.strip() == title:
@@ -257,11 +357,14 @@ class NoteCard(NoteView):
         self._alarm.set_visible(bool(note.reminder_due))
         self._detail.set_label(footer_detail(note))
         self._date.set_label(self._edited())
+        self._sync_editor()
 
 
 class NoteRow(NoteView):
+    LAYOUT = "list"
+
     def __init__(self, actions: Any):
-        super().__init__(actions, spacing=12, css_classes=["note-row"])
+        super().__init__(actions, css_classes=["note-row"])
         self._dot = Gtk.Box(css_classes=["note-dot"], valign=Gtk.Align.CENTER)
         self._title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END,
                                 css_classes=["card-title"])
@@ -272,9 +375,24 @@ class NoteRow(NoteView):
         labels.append(self._text)
         self._state = Gtk.Image(pixel_size=14, css_classes=["card-meta"])
         self._date = Gtk.Label(css_classes=["card-meta"])
+        self._summary = Gtk.Box(spacing=12, hexpand=True)
         for widget in (self.check, self._dot, labels, self._state, self._date, self.send,
                        self.favorite, self.more):
-            self.append(widget)
+            self._summary.append(widget)
+        self.append(self._summary)
+        # Editada na lista, a nota se abre no lugar da linha.
+        self._sheet = Gtk.Box(css_classes=["note-card", "note", "active", "editing"],
+                              height_request=CARD_MIN, overflow=Gtk.Overflow.HIDDEN)
+
+    def _show_editor(self, editing: bool) -> None:
+        if editing:
+            self._sheet.append(self._inline)
+            self.append(self._sheet)
+        else:
+            self._sheet.remove(self._inline)
+            self.remove(self._sheet)
+        self._summary.set_visible(not editing)
+        (self.add_css_class if editing else self.remove_css_class)("open")
 
     def refresh(self) -> None:
         super().refresh()
@@ -287,3 +405,5 @@ class NoteRow(NoteView):
         self._state.set_from_icon_name(icon or None)
         self._state.set_tooltip_text(state)
         self._date.set_label(self._edited())
+        apply_look(self._sheet, note, card=True)
+        self._sync_editor()

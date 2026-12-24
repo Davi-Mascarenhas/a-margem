@@ -115,9 +115,6 @@ export default class AMargemExtension extends Extension {
         case 'NoteDeleted':
             this._layer.remove(values[0]);
             break;
-        case 'NoteFocused':
-            this._layer.focus(values[0]);
-            break;
         case 'NotesChanged':
             this._load().catch(error => console.warn(`À Margem: ${error.message}`));
             break;
@@ -166,7 +163,18 @@ export default class AMargemExtension extends Extension {
 
     /** A resposta da criação e o sinal com a nota podem chegar em qualquer ordem. */
     _focusPending() {
-        if (this._focusWhenReady && this._layer?.focus(this._focusWhenReady))
-            this._focusWhenReady = null;
+        const id = this._focusWhenReady;
+        if (!id || !this._layer?.has(id))
+            return;
+        this._focusWhenReady = null;
+        // Coberta por uma janela ou oculta, a nota fica onde está e é escrita no mural.
+        if (!this._layer.edit(id))
+            this._writeInMural(id);
+    }
+
+    async _writeInMural(id) {
+        const path = await this._ask('EditNote', '(s)', [id]);
+        if (path)
+            this._windows?.activate(path);
     }
 }

@@ -20,38 +20,38 @@ window.note.free.active { outline: 1px dashed alpha(currentColor, 0.45); outline
 window.note .titlebar, window.note .titlebar:backdrop { background: none; border: none; box-shadow: none; color: inherit; }
 window.note .note-header { padding: 6px 6px 0 14px; min-height: 28px; }
 window.note .note-content { padding: 4px 14px 12px 14px; }
-window.note textview, window.note textview text,
-window.note textview:backdrop, window.note textview text:backdrop {
+.note textview, .note textview text,
+.note textview:backdrop, .note textview text:backdrop {
   background: none; color: inherit; font: inherit; caret-color: currentColor;
 }
-window.note textview.block-cursor text { caret-color: transparent; }
-window.note text > selection { background-color: alpha(currentColor, 0.22); color: inherit; }
-window.note.free textview text, window.note.free label { text-shadow: 0 1px 3px var(--note-shadow, transparent); }
-window.note.free popover label, window.note.free popover text { text-shadow: none; }
-window.note .note-title { font-weight: 700; background: none; padding: 0; min-height: 24px; }
-window.note.atmosphere .note-title { font-family: "Literata", "Noto Serif", "Liberation Serif", serif; font-weight: 500; }
-window.note button.flat { color: inherit; min-width: 24px; min-height: 24px; padding: 2px; }
-window.note button.flat label { font-weight: 400; }
-window.note button.flat.send.expanded { color: var(--accent-fg-color); }
-window.note button.flat.send label { font-weight: 500; text-shadow: none; }
-window.note .quiet { opacity: 0; transition: opacity 130ms ease-out; }
+.note textview.block-cursor text { caret-color: transparent; }
+.note text > selection { background-color: alpha(currentColor, 0.22); color: inherit; }
+.note.free textview text, .note.free label { text-shadow: 0 1px 3px var(--note-shadow, transparent); }
+.note.free popover label, .note.free popover text { text-shadow: none; }
+.note .note-title { font-weight: 700; background: none; padding: 0; min-height: 24px; }
+.note.atmosphere .note-title { font-family: "Literata", "Noto Serif", "Liberation Serif", serif; font-weight: 500; }
+.note button.flat { color: inherit; min-width: 24px; min-height: 24px; padding: 2px; }
+.note button.flat label { font-weight: 400; }
+.note button.flat.send.expanded { color: var(--accent-fg-color); }
+.note button.flat.send label { font-weight: 500; text-shadow: none; }
+.note .quiet { opacity: 0; transition: opacity 130ms ease-out; }
 window.note.no-animations .quiet { transition: none; }
-window.note.active .quiet { opacity: 1; }
+.note.active .quiet { opacity: 1; }
 .secondary { color: var(--note-secondary, alpha(currentColor, 0.7)); }
 
-window.note checkbutton.item check {
+.note checkbutton.item check {
   min-width: 13px; min-height: 13px; border-radius: 4px; padding: 0; margin: 2px 0 0 0;
   background: none; border: 1px solid var(--note-secondary); box-shadow: none; color: transparent;
 }
-window.note checkbutton.item check:checked { background-color: var(--note-secondary); color: var(--note-background); }
-window.note .item-done { text-decoration: line-through; color: var(--note-secondary); }
-window.note progressbar trough, window.note progressbar progress { min-height: 3px; border-radius: 2px; border: none; }
-window.note progressbar trough { background-color: alpha(currentColor, 0.15); }
-window.note progressbar progress { background-color: var(--note-secondary); }
-window.note .drop-target { background-color: alpha(currentColor, 0.08); border-radius: 6px; }
-window.note .note-chip { background-color: alpha(currentColor, 0.09); border-radius: 7px; padding: 2px 9px; min-height: 22px; font-weight: 500; }
-window.note .note-chip:hover { background-color: alpha(currentColor, 0.17); }
-window.note entry.plain, window.note entry.plain:focus-within {
+.note checkbutton.item check:checked { background-color: var(--note-secondary); color: var(--note-background); }
+.note .item-done { text-decoration: line-through; color: var(--note-secondary); }
+.note progressbar trough, .note progressbar progress { min-height: 3px; border-radius: 2px; border: none; }
+.note progressbar trough { background-color: alpha(currentColor, 0.15); }
+.note progressbar progress { background-color: var(--note-secondary); }
+.note .drop-target { background-color: alpha(currentColor, 0.08); border-radius: 6px; }
+.note .note-chip { background-color: alpha(currentColor, 0.09); border-radius: 7px; padding: 2px 9px; min-height: 22px; font-weight: 500; }
+.note .note-chip:hover { background-color: alpha(currentColor, 0.17); }
+.note entry.plain, .note entry.plain:focus-within {
   background: none; box-shadow: none; outline: none; border: none; padding: 0; min-height: 26px; color: inherit;
 }
 .countdown-number { font-size: 2.4em; font-weight: 300; font-feature-settings: "tnum"; }
@@ -133,6 +133,8 @@ banner > revealer > widget { background-color: var(--am-soft); color: var(--wind
 .notes-grid > child:focus-visible, .notes-list > row:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 .card-picture { border-radius: 7px; }
 .drawer .nav-heading > menubutton.filter-active > button { color: var(--accent-color); background-color: var(--am-soft); }
+.note-card.editing, .note-card.editing:hover { box-shadow: 0 8px 22px var(--am-shadow), 0 0 0 2px var(--accent-color); }
+.note-row.open { padding: 6px 2px; background: none; }
 .note-card { border-radius: 11px; padding: 9px 13px 10px 13px; box-shadow: 0 4px 16px var(--am-shadow); transition: box-shadow 130ms ease-out; }
 .note-card:hover { box-shadow: 0 8px 22px var(--am-shadow); }
 .note-card.terminal { border-radius: 8px; }

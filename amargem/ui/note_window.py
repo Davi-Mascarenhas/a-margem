@@ -5,18 +5,17 @@ from typing import TYPE_CHECKING, Any
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .. import entrelinhas
-from ..content import SAFE_SCHEMES, display_title, format_datetime, plain_text
+from ..content import display_title, format_datetime, plain_text
 from ..i18n import _
 from ..models import MODE_LABELS, Note
 from ..notebook import Notebook
 from ..reminders import parse
 from . import dialogs
 from .appearance import AppearancePopover
-from .item_editors import ChecklistEditor, LinksEditor
+from .inline_editor import create_editor, open_link
 from .looks import apply_look
 from .media_editors import CountdownEditor, ImageEditor
 from .send_button import SendButton, Sender
-from .text_editor import CodeEditor, MarkdownEditor, TextEditor
 
 if TYPE_CHECKING:
     from ..app import Application
@@ -131,27 +130,9 @@ class NoteWindow(Gtk.ApplicationWindow):
         return footer
 
     def _create_editor(self) -> Any:
-        edit = lambda **changes: self.notebook.edit(self.note.id, **changes)  # noqa: E731
-        kind = self.note.kind
-        if kind == "checklist":
-            return ChecklistEditor(self._update, edit)
-        if kind == "links":
-            return LinksEditor(self._update, self.open_link)
-        if kind == "image":
-            return ImageEditor(self._update, edit, self.toast)
-        if kind == "countdown":
-            return CountdownEditor(self._update, edit)
-        if kind == "code":
-            return CodeEditor(edit, self._block_cursor)
-        if kind == "markdown":
-            return MarkdownEditor(edit, self._toggle_preview, self._block_cursor)
-        placeholder = _("Do que você quer lembrar?") if kind == "reminder" else ""
-        return TextEditor(edit, placeholder, self._block_cursor)
-
-    def _block_cursor(self, note: Note) -> bool:
-        if note.style == "terminal":
-            return note.data.get("block_cursor", True)
-        return note.style == "atmosphere" and self.app.config["cursor"] == "block"
+        return create_editor(
+            self.note, self.notebook, self.app.config, failed=self.toast,
+            open_link=lambda url: open_link(self, url), toggle_preview=self._toggle_preview)
 
     # Estado
 
@@ -288,10 +269,6 @@ class NoteWindow(Gtk.ApplicationWindow):
     def toast(self, message: str) -> None:
         self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=4))
 
-    def open_link(self, url: str) -> None:
-        if url.split(":", 1)[0].lower() in SAFE_SCHEMES:
-            Gtk.UriLauncher.new(url).launch(self, None, None)
-
     def _toggle_preview(self) -> None:
         self.notebook.flush()
         self._set_data(preview=not self.note.data.get("preview"))
@@ -421,7 +398,11 @@ class NoteWindow(Gtk.ApplicationWindow):
 
     def _duplicate(self) -> None:
         self.notebook.flush()
-        self.app.present_note(self.notebook.duplicate(self.note.id).id)
+        copy = self.notebook.duplicate(self.note.id)
+        if self.app.uses_window(copy):
+            self.app.open_note(copy.id)
+        else:
+            self.toast(_("A cópia está na área de trabalho"))
 
     def _continue_in_entrelinhas(self) -> None:
         self.notebook.flush()

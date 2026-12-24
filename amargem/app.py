@@ -172,6 +172,7 @@ class Application(Adw.Application):
             self.notebook,
             open_central=self.open_central,
             open_note=self.open_note,
+            edit_note=self.edit_note,
             list_windows=self._describe_windows,
             shell_changed=self._shell_changed,
             quit_app=self.quit_safely,
@@ -363,25 +364,17 @@ class Application(Adw.Application):
         return note
 
     def present_note(self, note_id: str) -> None:
-        """Mostra uma nota recém-criada onde ela pode ser editada de imediato."""
-        note = self.notebook.get(note_id)
-        if note.display_mode == "desktop" and self.shell_active and not self.config["notes_hidden"]:
-            self.service.focus_note(note_id)
+        """Abre uma nota recém-criada para escrever, sem mexer na camada da área de trabalho."""
+        if self.uses_window(self.notebook.get(note_id)):
+            self.open_note(note_id)
         else:
-            self.open_note(note_id)
+            self.edit_note(note_id)
 
-    def edit_note(self, note_id: str) -> None:
-        """Leva a uma nota já existente onde ela mora, pronta para escrever."""
-        note = self.notebook.get(note_id)
-        if self.uses_window(note):
-            self.open_note(note_id)
-            return
-        # A mesma nota não fica em dois lugares: a janela aberta pelo menu dá a vez ao original.
-        self.notebook.flush()
-        self._close_window(note_id)
-        if not note.is_open or note.is_collapsed:
-            self.notebook.update(note_id, is_open=True, is_collapsed=False)
-        self.service.focus_note(note_id)
+    def edit_note(self, note_id: str) -> str:
+        """Edita a nota no cartão dela e devolve o caminho D-Bus da janela do mural."""
+        self.open_central()
+        self.central.edit_note(note_id)
+        return self._window_path(self.central)
 
     # Entrelinhas
 
@@ -515,13 +508,16 @@ class Application(Adw.Application):
             if hiding or not editing or window.is_fallback:
                 self._close_window(note_id)
 
+    def _window_path(self, window: Gtk.ApplicationWindow) -> str:
+        return f"{self.get_dbus_object_path()}/window/{window.get_id()}"
+
     def _describe_windows(self) -> dict[str, dict[str, Any]]:
         result = {}
         for note_id, window in self.note_windows.items():
             note = self.notebook.find(note_id)
             if note:
                 own = note.display_mode != "desktop"
-                result[f"{self.get_dbus_object_path()}/window/{window.get_id()}"] = {
+                result[self._window_path(window)] = {
                     "id": note.id, "above": note.display_mode == "above", "remember": own,
                     "x": note.x if own else -1, "y": note.y if own else -1,
                     "monitor": note.monitor_connector, "workspace": note.workspace_index,

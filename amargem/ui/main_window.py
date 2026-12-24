@@ -12,7 +12,8 @@ from ..i18n import _, ngettext
 from ..models import KIND_LABELS, KINDS, Note, painted
 from ..notebook import SECTIONS
 from . import dialogs
-from .cards import NoteCard, NoteItem, NoteRow
+from .cards import NoteCard, NoteItem, NoteRow, NoteView
+from .inline_editor import InlineEditor
 from .looks import look_sheet
 from .pickers import ColorPicker
 from .pride import PrideCorner
@@ -91,6 +92,9 @@ class MainWindow(Adw.ApplicationWindow):
         self._kind, self._color = "", ""
         self._items: dict[str, NoteItem] = {}
         self._undo: Callable[[], None] | None = None
+        # Nota em edição no próprio cartão e se o cartão dela ainda deve receber o cursor.
+        self._editing, self._wants_focus = "", False
+        self._filters: tuple = ()
         self.sender = Sender(app.send_to_entrelinhas, self._send_changed, self.toast)
         self._refresh_source = 0
         self._tag_names: list[str] = []
@@ -261,7 +265,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._grid = Gtk.GridView(
             model=Gtk.NoSelection(model=self._store), factory=self._factory(NoteCard),
-            min_columns=1, max_columns=8, css_classes=["notes-grid"],
+            min_columns=1, max_columns=12, css_classes=["notes-grid"],
         )
         self._list = Gtk.ListView(
             model=Gtk.NoSelection(model=self._store), factory=self._factory(NoteRow),
@@ -298,6 +302,9 @@ class MainWindow(Adw.ApplicationWindow):
         drop.connect("drop", lambda _t, files, _x, _y: self.import_files(
             [Path(file.get_path()) for file in files.get_files() if file.get_path()]) or True)
         view.add_controller(drop)
+        outside = Gtk.GestureClick(button=0, propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        outside.connect("pressed", self._clicked_outside)
+        view.add_controller(outside)
         return view
 
     def _factory(self, widget_class: type) -> Gtk.SignalListItemFactory:
@@ -550,6 +557,7 @@ class MainWindow(Adw.ApplicationWindow):
         return [item.note.id for item in self._store if item.selected]
 
     def start_selecting(self) -> None:
+        self.finish_editing()
         self.selecting = True
         self._selection_changed()
 
@@ -560,6 +568,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._selection_changed()
 
     def toggle_selection(self, item: NoteItem) -> None:
+        self.finish_editing()
         item.selected = not item.selected
         self.selecting = True
         self._selection_changed()
@@ -627,10 +636,16 @@ class MainWindow(Adw.ApplicationWindow):
         if self._closed:
             return  # A pesquisa ainda pode avisar logo depois do fechamento.
         text = self.search.get_text().strip()
+        filters = (self._section, text, self._tag, self._kind, self._color, self.config["sort"])
+        if filters != self._filters:
+            self._filters = filters
+            self.finish_editing()
         notes = self.notebook.query(
             self._section, text, tag=self._tag, kind=self._kind, color=self._color,
             sort=self.config["sort"],
         )
+        if self._editing:
+            notes = self._hold_order(notes)
         items = []
         for note in notes:
             item = self._items.get(note.id)
@@ -648,6 +663,18 @@ class MainWindow(Adw.ApplicationWindow):
         self._show_extension()
         if self.selecting:
             self._show_batch()
+
+    def _hold_order(self, notes: list[Note]) -> list[Note]:
+        """Digitar muda a data e às vezes o próprio filtro; o cartão em edição não sai do lugar."""
+        edited = self.notebook.find(self._editing)
+        if edited is None or edited.is_deleted or edited.is_archived:
+            self._editing = ""
+            return notes
+        places = {item.note.id: index for index, item in enumerate(self._store)}
+        if edited.id in places and all(note.id != edited.id for note in notes):
+            notes = [*notes, edited]
+        # A ordenação é estável: notas criadas durante a edição entram na frente.
+        return sorted(notes, key=lambda note: places.get(note.id, -1))
 
     def _replace_items(self, items: list[NoteItem]) -> None:
         """Troca só o trecho que mudou, sem perder a rolagem."""
@@ -752,10 +779,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _open(self, note: Note) -> None:
         if not (note.is_deleted or note.is_archived):
-            if self.notes_hidden and not self.app.uses_window(note):
-                self._offer_to_show(note.id)
-            else:
-                self.app.edit_note(note.id)
+            self._edit(note.id)
             return
         name = "restore" if note.is_deleted else "unarchive"
         toast = Adw.Toast(
@@ -767,27 +791,81 @@ class MainWindow(Adw.ApplicationWindow):
         toast.set_action_name(f"win.note-{name}")
         self.toasts.add_toast(toast)
 
-    def _offer_to_show(self, note_id: str) -> None:
-        """Quem está apresentando a tela não pode ter as notas expostas por um clique."""
-        dialog = Adw.AlertDialog(
-            heading=_("As notas estão ocultas"),
-            body=_("O Modo apresentação está ligado. Para editar esta nota na área de trabalho, "
-                   "todas as notas voltam a aparecer."))
-        dialog.add_response("cancel", _("Cancelar"))
-        dialog.add_response("show", _("Mostrar e editar"))
-        dialog.set_response_appearance("show", Adw.ResponseAppearance.SUGGESTED)
-
-        def answered(_dialog: Adw.AlertDialog, answer: str) -> None:
-            if answer == "show" and self.notebook.find(note_id):
-                self.config["notes_hidden"] = False
-                self.app.edit_note(note_id)
-
-        dialog.connect("response", answered)
-        dialog.present(self)
-
     def _open_first(self) -> None:
         if self._store.get_n_items():
             self._open(self._store.get_item(0).note)
+
+    # Edição no lugar
+
+    def edit_note(self, note_id: str) -> None:
+        """Encontra a nota no mural, mesmo fora da seção ou do filtro em uso, e abre a edição."""
+        self.refresh()
+        if note_id not in self._items:
+            self._sections.select_row(self._rows["all"])
+            self._clear_filters()
+        if note_id in self._items:
+            self._edit(note_id)
+
+    def _edit(self, note_id: str) -> None:
+        if self._editing != note_id:
+            self.finish_editing()
+            if self.selecting:
+                self.stop_selecting()
+            self._editing = note_id
+        item = self._items[note_id]
+        self._wants_focus = True
+        # Rolar antes garante que o cartão exista para receber o editor. Na lista, a linha cresce
+        # ao abrir; por isso, uma segunda vez depois de o novo tamanho valer.
+        self._reach(item)
+        item.emit("changed")
+        GLib.timeout_add(60, self._reach_edited)
+
+    def _reach(self, item: NoteItem, flags: Gtk.ListScrollFlags = Gtk.ListScrollFlags.NONE) -> None:
+        found, position = self._store.find(item)
+        if found:
+            view = self._grid if self.config["layout"] == "grid" else self._list
+            view.scroll_to(position, flags, None)
+
+    def _reach_edited(self) -> bool:
+        item = None if self._closed else self._items.get(self._editing)
+        if item:
+            self._reach(item)
+            text = self.get_focus()
+            if isinstance(text, Gtk.TextView):
+                text.scroll_mark_onscreen(text.get_buffer().get_insert())
+        return GLib.SOURCE_REMOVE
+
+    def finish_editing(self) -> None:
+        """Volta à prévia. O texto já segue para o disco enquanto é digitado."""
+        note_id, self._editing = self._editing, ""
+        self._wants_focus = False
+        if not note_id:
+            return
+        focus = self.get_focus()
+        inside = bool(focus and focus.get_ancestor(InlineEditor))
+        self.notebook.flush()
+        if item := self._items.get(note_id):
+            if inside:
+                # O teclado continua no cartão, em vez de cair em qualquer botão.
+                self._reach(item, Gtk.ListScrollFlags.FOCUS)
+            item.emit("changed")
+        self.queue_refresh()
+
+    def edits(self, note_id: str, layout: str) -> bool:
+        return note_id == self._editing and layout == self.config["layout"]
+
+    def takes_focus(self) -> bool:
+        wanted, self._wants_focus = self._wants_focus, False
+        return wanted
+
+    def _clicked_outside(self, gesture: Gtk.GestureClick, _count: int, x: float, y: float) -> None:
+        if not self._editing:
+            return
+        target = gesture.get_widget().pick(x, y, Gtk.PickFlags.DEFAULT)
+        view = target and (target if isinstance(target, NoteView)
+                           else target.get_ancestor(NoteView))
+        if not (view and view.item and view.item.note.id == self._editing):
+            self.finish_editing()
 
     # Navegação e filtros
 
@@ -874,6 +952,9 @@ class MainWindow(Adw.ApplicationWindow):
             return False
         if value == Gdk.KEY_Escape and self.selecting:
             self.stop_selecting()
+            return True
+        if value == Gdk.KEY_Escape and self._editing:
+            self.finish_editing()
             return True
         if value == Gdk.KEY_Escape and self._split.get_show_sidebar():
             self._close_sidebar()
@@ -1028,6 +1109,7 @@ class MainWindow(Adw.ApplicationWindow):
         elif name in ("default_mode", "onboarding_done"):
             self._show_extension()
         elif name == "layout":
+            self.finish_editing()
             self.refresh()
         elif name == "sort":
             self.lookup_action("sort").set_state(GLib.Variant("s", self.config["sort"]))
@@ -1043,6 +1125,7 @@ class MainWindow(Adw.ApplicationWindow):
             # O Libadwaita fecharia só o diálogo; a central continuaria aberta, já desligada.
             dialog.close()
             return True
+        self.finish_editing()
         self._closed = True
         self._corner.stop()
         self.remember_size()

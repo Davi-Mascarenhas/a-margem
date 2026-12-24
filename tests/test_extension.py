@@ -57,6 +57,18 @@ class ExtensionTest(unittest.TestCase):
             )
         self.assertEqual((result.returncode, result.stdout.strip()), (0, "ok"), result.stderr)
 
+    def test_no_note_leaves_the_desktop_layer(self):
+        layer = (EXTENSION / "layer.js").read_text()
+        self.assertEqual(re.findall(r"(\S+)\.(?:add|insert)_child\w*\(", layer),
+                         ["global.window_group", "this._layer"])
+
+    def test_pointing_at_a_color_does_not_move_the_others(self):
+        style = (EXTENSION / "stylesheet.css").read_text()
+        rules = re.findall(r"\.a-margem-swatch(?:[:.][^{]*)\{([^}]*)\}", style)
+        self.assertEqual(len(rules), 2)
+        for rule in rules:
+            self.assertRegex(rule, r"^ border-color: [^;]+; $")
+
     def test_uses_only_methods_the_service_offers(self):
         offered = set(re.findall(r'(?:method|signal) name="(\w+)"', service.INTROSPECTION))
         used = set()

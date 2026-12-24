@@ -41,7 +41,6 @@ class AMargemNoteActor extends St.Widget {
         this.note = note;
         this.placed = false;
         this.interacting = false;
-        this.reparenting = false;
         this.monitorIndex = 0;
         this._pending = {};
         this._saveSource = 0;
@@ -227,8 +226,6 @@ class AMargemNoteActor extends St.Widget {
     }
 
     _syncFocus() {
-        if (this.reparenting)
-            return;
         const focus = global.stage.get_key_focus();
         const focused = focus !== null && focus !== this && this.contains(focus);
         if (focused === Boolean(this._focused))
@@ -247,8 +244,6 @@ class AMargemNoteActor extends St.Widget {
         } else {
             global.stage.disconnectObject(this._focusToken);
             this.flush();
-            if (!this._menu?.isOpen)
-                this.layer.settle(this);
         }
         this._syncControls();
     }
@@ -357,11 +352,7 @@ class AMargemNoteActor extends St.Widget {
         this.flush();
         this._menu?.destroy();
         this._menu = new NoteMenu(this, this._menuButton);
-        this._menu.connect('open-state-changed', (_menu, open) => {
-            this._syncControls();
-            if (!open)
-                this.layer.settle(this);
-        });
+        this._menu.connect('open-state-changed', () => this._syncControls());
         this._menu.open(true);
     }
 

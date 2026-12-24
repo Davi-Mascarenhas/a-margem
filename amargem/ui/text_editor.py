@@ -89,6 +89,8 @@ class TextEditor(Gtk.ScrolledWindow):
         if note.body == self.text:
             return
         cursor = self.buffer.get_property("cursor-position")
+        if cursor == self.buffer.get_char_count():
+            cursor = len(note.body)  # Quem escrevia no fim continua no fim.
         with self.buffer.handler_block(self._handler):
             self.buffer.set_text(note.body)
         self.buffer.place_cursor(self.buffer.get_iter_at_offset(min(cursor, len(note.body))))

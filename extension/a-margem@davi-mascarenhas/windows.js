@@ -1,6 +1,8 @@
 // Janelas flutuantes do aplicativo: no Wayland só o Shell pode posicioná-las e mantê-las acima.
 import GLib from 'gi://GLib';
 
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
 const APPLICATION = 'io.github.bitdevy.amargem';
 const SAVE_DELAY = 500;
 
@@ -39,7 +41,24 @@ export class FloatingWindows {
         return this._notes[window.get_gtk_window_object_path()] ?? null;
     }
 
+    /** O Wayland não deixa o aplicativo se erguer sozinho; quem pediu a janela foi o atalho. */
+    activate(path) {
+        this._wanted = path;
+        for (const actor of global.get_window_actors())
+            this._present(actor.meta_window);
+    }
+
+    _present(window) {
+        // Uma janela nova pode aparecer só depois da resposta do aplicativo.
+        if (!this._wanted || window.get_gtk_application_id() !== APPLICATION ||
+            window.get_gtk_window_object_path() !== this._wanted)
+            return;
+        this._wanted = null;
+        Main.activateWindow(window);
+    }
+
     _sync(window) {
+        this._present(window);
         const note = this._noteOf(window);
         if (note?.above && !this._raised.has(window)) {
             window.make_above();

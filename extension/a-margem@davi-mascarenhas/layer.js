@@ -1,15 +1,11 @@
 // Camada das notas: acima do papel de parede e dos ícones, abaixo das janelas.
 import Clutter from 'gi://Clutter';
-import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import * as Geometry from './geometry.js';
 import {NoteActor} from './noteActor.js';
-
-// Ao fim da animação de troca, de 250 ms, o Shell tira o foco de quem o tiver.
-const SWITCH_TIME = 300;
 
 export class NoteLayer {
     constructor(client, assets) {
@@ -22,9 +18,6 @@ export class NoteLayer {
 
         this._layer = new Clutter.Actor({name: 'aMargemLayer'});
         global.window_group.add_child(this._layer);
-        // Uma nota recém-criada nasce à frente das janelas e volta ao fundo ao perder o foco.
-        this._front = new Clutter.Actor({name: 'aMargemFront'});
-        Main.layoutManager.uiGroup.insert_child_above(this._front, global.window_group);
 
         global.display.connectObject(
             'restacked', () => this._restack(),
@@ -138,49 +131,30 @@ export class NoteLayer {
         this._syncVisibility();
     }
 
-    /** Traz a nota à frente das janelas com o cursor pronto para escrever. */
-    focus(id) {
+    has(id) {
+        return this._actors.has(id);
+    }
+
+    /** Põe o cursor na nota onde ela está. Nenhuma nota passa à frente das janelas para isso. */
+    edit(id) {
         const actor = this._actors.get(id);
-        if (!actor || this._hidden)
+        if (!actor?.visible || Main.overview.visible || this._covered(actor))
             return false;
-        if (!actor.visible) {
-            this._goTo(id);
-            return true;
-        }
-        this._reparent(actor, this._front);
         actor.startEditing();
         return true;
     }
 
-    /** A nota mora em outro espaço de trabalho: a edição vai até ela. */
-    _goTo(id) {
-        global.workspace_manager.get_workspace_by_index(this._notes.get(id).workspace_index)
-            ?.activate(global.get_current_time());
-        if (this._arrival)
-            GLib.source_remove(this._arrival);
-        this._arrival = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SWITCH_TIME, () => {
-            this._arrival = 0;
-            if (this._actors.get(id)?.visible)
-                this.focus(id);
-            return GLib.SOURCE_REMOVE;
+    _covered(actor) {
+        const {x, y, width, height} = actor.rect();
+        const workspace = global.workspace_manager.get_active_workspace();
+        return global.get_window_actors().some(({meta_window: window}) => {
+            if (window.minimized || window.get_window_type() === Meta.WindowType.DESKTOP ||
+                !window.located_on_workspace(workspace))
+                return false;
+            const frame = window.get_frame_rect();
+            return frame.x < x + width && x < frame.x + frame.width &&
+                frame.y < y + height && y < frame.y + frame.height;
         });
-    }
-
-    settle(actor) {
-        if (actor.get_parent() === this._front)
-            this._reparent(actor, this._layer);
-    }
-
-    _reparent(actor, parent) {
-        if (actor.get_parent() === parent)
-            return;
-        actor.reparenting = true;
-        // Trocar de pai cancela a animação de entrada; sem isto a nota ficaria invisível.
-        actor.remove_all_transitions();
-        actor.opacity = 255;
-        actor.get_parent().remove_child(actor);
-        parent.add_child(actor);
-        actor.reparenting = false;
     }
 
     raise(actor) {
@@ -281,8 +255,6 @@ export class NoteLayer {
     }
 
     destroy() {
-        if (this._arrival)
-            GLib.source_remove(this._arrival);
         global.display.disconnectObject(this);
         for (const actor of global.get_window_actors())
             actor.meta_window.disconnectObject(this);
@@ -290,6 +262,5 @@ export class NoteLayer {
         global.workspace_manager.disconnectObject(this);
         this.clear();
         this._layer.destroy();
-        this._front.destroy();
     }
 }

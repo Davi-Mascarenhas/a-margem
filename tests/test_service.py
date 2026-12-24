@@ -25,6 +25,7 @@ class ServiceTest(NotebookTestCase):
             self.notebook,
             open_central=lambda: self.opened.append("central"),
             open_note=self.opened.append,
+            edit_note=lambda note_id: self.opened.append(note_id) or "/janela",
             list_windows=lambda: self.windows,
             shell_changed=self.shell_states.append,
             quit_app=lambda: self.opened.append("quit"),
