@@ -1,11 +1,15 @@
 // Camada das notas: acima do papel de parede e dos ícones, abaixo das janelas.
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import * as Geometry from './geometry.js';
 import {NoteActor} from './noteActor.js';
+
+// Ao fim da animação de troca, de 250 ms, o Shell tira o foco de quem o tiver.
+const SWITCH_TIME = 300;
 
 export class NoteLayer {
     constructor(client, assets) {
@@ -139,17 +143,27 @@ export class NoteLayer {
         const actor = this._actors.get(id);
         if (!actor || this._hidden)
             return false;
-        // A nota pode morar em outro espaço de trabalho; a edição vai até ela.
         if (!actor.visible) {
-            global.workspace_manager.get_workspace_by_index(this._notes.get(id).workspace_index)
-                ?.activate(global.get_current_time());
-            this._syncVisibility();
+            this._goTo(id);
+            return true;
         }
-        if (!actor.visible)
-            return false;
         this._reparent(actor, this._front);
         actor.startEditing();
         return true;
+    }
+
+    /** A nota mora em outro espaço de trabalho: a edição vai até ela. */
+    _goTo(id) {
+        global.workspace_manager.get_workspace_by_index(this._notes.get(id).workspace_index)
+            ?.activate(global.get_current_time());
+        if (this._arrival)
+            GLib.source_remove(this._arrival);
+        this._arrival = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SWITCH_TIME, () => {
+            this._arrival = 0;
+            if (this._actors.get(id)?.visible)
+                this.focus(id);
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     settle(actor) {
@@ -267,6 +281,8 @@ export class NoteLayer {
     }
 
     destroy() {
+        if (this._arrival)
+            GLib.source_remove(this._arrival);
         global.display.disconnectObject(this);
         for (const actor of global.get_window_actors())
             actor.meta_window.disconnectObject(this);
