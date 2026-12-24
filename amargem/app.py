@@ -359,6 +359,19 @@ class Application(Adw.Application):
         else:
             self.open_note(note_id)
 
+    def edit_note(self, note_id: str) -> None:
+        """Leva a uma nota já existente onde ela mora, pronta para escrever."""
+        note = self.notebook.get(note_id)
+        if self.uses_window(note):
+            self.open_note(note_id)
+            return
+        # A mesma nota não fica em dois lugares: a janela aberta pelo menu dá a vez ao original.
+        self.notebook.flush()
+        self._close_window(note_id)
+        if not note.is_open or note.is_collapsed:
+            self.notebook.update(note_id, is_open=True, is_collapsed=False)
+        self.service.focus_note(note_id)
+
     # Entrelinhas
 
     @property

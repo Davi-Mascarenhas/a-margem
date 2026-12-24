@@ -35,7 +35,8 @@ class FakeApplication(Adw.Application):
         self.extension = ExtensionManager(None)
         self.shell_active = self.shell_may_return = False
         self.opened = []
-        self.open_note = self.present_note = self.opened.append
+        self.open_note = self.present_note = self.edit_note = self.opened.append
+        self.uses_window = lambda note: note.display_mode != "desktop" or not self.shell_active
         self.new_note = lambda kind=None: notebook.create(kind)
         self.open_preferences = lambda page="": None
         self.can_send = True
@@ -244,6 +245,24 @@ class CentralTest(InterfaceTestCase):
         window = self.central()
         window._open(self.notebook.get(note.id))
         self.assertEqual(self.app.opened, [])
+
+    def test_hidden_notes_are_only_shown_with_permission(self):
+        note = self.notebook.create("text")
+        window = self.central()
+        self.notebook.config["notes_hidden"] = True
+        window._open(note)  # Sem a extensão, só a janela desta nota aparece.
+        self.assertEqual(self.app.opened, [note.id])
+        self.app.shell_active = True
+        for answer, hidden, opened in (("cancel", True, 1), ("show", False, 2)):
+            shown = []
+            with mock.patch.object(
+                Adw.AlertDialog, "present", lambda dialog, _parent: shown.append(dialog)
+            ):
+                window._open(note)
+            self.assertEqual((self.notebook.config["notes_hidden"], len(self.app.opened)), (True, 1))
+            shown[0].emit("response", answer)
+            self.assertEqual(
+                (self.notebook.config["notes_hidden"], len(self.app.opened)), (hidden, opened))
 
     def test_every_preview_can_be_drawn(self):
         from amargem.ui.cards import NoteCard, NoteItem, NoteRow

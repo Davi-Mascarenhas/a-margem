@@ -752,7 +752,10 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _open(self, note: Note) -> None:
         if not (note.is_deleted or note.is_archived):
-            self.app.open_note(note.id)
+            if self.notes_hidden and not self.app.uses_window(note):
+                self._offer_to_show(note.id)
+            else:
+                self.app.edit_note(note.id)
             return
         name = "restore" if note.is_deleted else "unarchive"
         toast = Adw.Toast(
@@ -763,6 +766,24 @@ class MainWindow(Adw.ApplicationWindow):
         toast.set_action_target_value(GLib.Variant("as", [note.id]))
         toast.set_action_name(f"win.note-{name}")
         self.toasts.add_toast(toast)
+
+    def _offer_to_show(self, note_id: str) -> None:
+        """Quem está apresentando a tela não pode ter as notas expostas por um clique."""
+        dialog = Adw.AlertDialog(
+            heading=_("As notas estão ocultas"),
+            body=_("O Modo apresentação está ligado. Para editar esta nota na área de trabalho, "
+                   "todas as notas voltam a aparecer."))
+        dialog.add_response("cancel", _("Cancelar"))
+        dialog.add_response("show", _("Mostrar e editar"))
+        dialog.set_response_appearance("show", Adw.ResponseAppearance.SUGGESTED)
+
+        def answered(_dialog: Adw.AlertDialog, answer: str) -> None:
+            if answer == "show" and self.notebook.find(note_id):
+                self.config["notes_hidden"] = False
+                self.app.edit_note(note_id)
+
+        dialog.connect("response", answered)
+        dialog.present(self)
 
     def _open_first(self) -> None:
         if self._store.get_n_items():

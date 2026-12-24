@@ -16,7 +16,7 @@ class FakeWindow:
         self.present = self.destroy = lambda: None
 
 
-class FallbackTest(NotebookTestCase):
+class WindowTestCase(NotebookTestCase):
     def setUp(self):
         super().setUp()
         self.app = app.Application()
@@ -44,6 +44,8 @@ class FallbackTest(NotebookTestCase):
         self.app.lock.active = active
         self.app._lock_changed()
 
+
+class FallbackTest(WindowTestCase):
     def test_locking_the_screen_opens_no_windows(self):
         self.shell(False)
         self.lock(True)
@@ -84,6 +86,37 @@ class FallbackTest(NotebookTestCase):
         self.notebook.config["notes_hidden"] = True
         self.app.sync_windows(hiding=True)
         self.assertEqual(self.app.note_windows, {})
+
+
+class EditTest(WindowTestCase):
+    """Clicar em uma nota no mural leva à própria nota, e não a uma janela à parte."""
+
+    def setUp(self):
+        super().setUp()
+        self.focused = []
+        self.app.service.focus_note = self.focused.append
+        self.app.open_note = mock.Mock()
+
+    def test_desktop_note_is_focused_where_it_lives(self):
+        note = self.notes[0]
+        self.notebook.update(note.id, is_open=False, is_collapsed=True)
+        self.create_window(note.id)
+        before = self.notebook.get(note.id).updated_at
+        self.app.edit_note(note.id)
+        self.assertEqual(self.focused, [note.id])
+        self.assertEqual(self.app.note_windows, {})
+        self.app.open_note.assert_not_called()
+        note = self.notebook.get(note.id)
+        self.assertEqual((note.is_open, note.is_collapsed, note.updated_at), (True, False, before))
+
+    def test_windows_are_only_for_who_lives_in_them(self):
+        floating = self.notebook.create(display_mode="floating")
+        self.app.edit_note(floating.id)
+        self.app.service.shell_active = False
+        self.app.edit_note(self.notes[0].id)
+        self.assertEqual(self.app.open_note.mock_calls,
+                         [mock.call(floating.id), mock.call(self.notes[0].id)])
+        self.assertEqual(self.focused, [])
 
 
 class QuitTest(NotebookTestCase):

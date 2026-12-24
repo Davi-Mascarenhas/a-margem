@@ -137,7 +137,15 @@ export class NoteLayer {
     /** Traz a nota à frente das janelas com o cursor pronto para escrever. */
     focus(id) {
         const actor = this._actors.get(id);
-        if (!actor || !actor.visible)
+        if (!actor || this._hidden)
+            return false;
+        // A nota pode morar em outro espaço de trabalho; a edição vai até ela.
+        if (!actor.visible) {
+            global.workspace_manager.get_workspace_by_index(this._notes.get(id).workspace_index)
+                ?.activate(global.get_current_time());
+            this._syncVisibility();
+        }
+        if (!actor.visible)
             return false;
         this._reparent(actor, this._front);
         actor.startEditing();
