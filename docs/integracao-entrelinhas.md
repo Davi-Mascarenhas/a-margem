@@ -2,7 +2,7 @@
 
 Os dois aplicativos funcionam sozinhos. Quando o Entrelinhas está instalado, o À Margem oferece sincronizar a aparência e levar notas para lá; quando não está, essas opções não aparecem.
 
-Este documento é o contrato entre os dois. O lado do À Margem está pronto. O Entrelinhas ainda não lê `sync.json` nem envia textos: enquanto isso, a interface do À Margem avisa que ele "ainda não acompanha".
+Este documento é o contrato entre os dois. O lado do À Margem está pronto desde a 0.2.0. O Entrelinhas passa a ler `sync.json` e a enviar textos na 2.4.12; com uma versão anterior, a interface do À Margem avisa que ele "ainda não acompanha".
 
 ## Detecção
 

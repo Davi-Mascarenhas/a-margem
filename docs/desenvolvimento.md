@@ -84,13 +84,13 @@ Os testes de interface precisam de um monitor, mas não abrem janelas. A extens�
 - As configurações são a mesma caixa do Entrelinhas: fixa sobre a janela desfocada, sem animação ao abrir ou fechar, com as medidas de lá em `ui/style.css` e as peças em `ui/setting_rows.py`.
 - O arco-íris no canto do mural é só do tema Pride (`ui/pride.py`). Fica atrás das notas, não recebe cliques e quase some quando uma nota ocupa o canto.
 - Os cartões do mural são quase quadrados: a altura padrão é 92% da largura, porque um quadrado exato com pouco texto parece alto. Com mais texto, o cartão cresce para baixo e depois para duas colunas, até 400 px de altura (`ui/mural.py`). O que passa disso termina em reticências na prévia e rola na edição.
-- Notas novas usam o estilo Atmosfera. Uma nota existente só muda de aparência a pedido do usuário.
+- Notas novas usam o estilo Papel. A primeira é amarela e as seguintes variam na paleta, sem repetir a cor da anterior (`Notebook._new_color`). “Primeira” é a criada quando não há outra fora da lixeira. Uma nota existente só muda de aparência a pedido do usuário.
 - Títulos e frases de abertura com serifa; o resto com a fonte do sistema.
 - Botão de envio: só a seta em repouso; nome e cor de destaque no ponteiro e no foco de teclado. Sucesso só depois de confirmado.
 - Ícones simbólicos do GNOME. Nunca emojis como ícones.
 - Animações entre 100 e 200 ms, desligáveis.
 - Contraste mínimo de 4,5:1 nos textos das notas e da interface, garantido em `palette.py` e `atmosphere.py`.
-- O degradê suave do mural é o único. Evitar excesso de bordas, cartões dentro de cartões e textos enormes.
+- O fundo do mural é liso, com o `bg` da atmosfera, igual ao da janela do Entrelinhas. Sem degradês. Evitar excesso de bordas, cartões dentro de cartões e textos enormes.
 
 ## Regras de desenvolvimento
 
