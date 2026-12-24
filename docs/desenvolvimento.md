@@ -30,7 +30,8 @@ janelas GTK (amargem/ui) ──────────────────�
 - A extensão desenha e recebe eventos, sem acessar o banco. Ela se registra com `RegisterShell`; se sumir, o aplicativo abre as notas em janelas.
 - O indicador acompanha o processo: some quando o aplicativo é encerrado e volta quando ele inicia.
 - `palette.appearance()` calcula as cores das notas usadas nos dois lados; `atmosphere.py` guarda as seis atmosferas da interface.
-- Clicar em uma nota no mural chama `app.edit_note()`: com a extensão, a nota recebe o foco na área de trabalho; sem ela, abre em janela. **Abrir em janela** continua no menu.
+- Clicar em uma nota no mural abre o `InlineEditor` (`ui/inline_editor.py`) no próprio cartão ou linha, com os mesmos editores da janela de nota. Tudo passa pelo `notebook`, e por isso a extensão e o mural se acompanham. Durante a edição, a ordem do mural fica parada.
+- A extensão nunca tira uma nota da camada da área de trabalho. Se uma nota recém-criada estiver coberta ou oculta, ela chama `EditNote`: o aplicativo abre o cartão, devolve o caminho da janela e a extensão a traz para a frente.
 - `updates.py` consulta as versões do GitHub, baixa, confere (SHA-256 publicado, nome e versão do pacote) e instala com `pkexec apt-get`. Segue as regras do Entrelinhas: permissão a cada consulta, estável antes de prévia, só HTTPS e uma operação por vez. Depois de instalar, o processo salva tudo e se substitui pela versão nova.
 - `sync.py` lê e escreve o arquivo de preferências em comum com o Entrelinhas. Só mudanças feitas pelo usuário deste lado são gravadas.
 
@@ -81,6 +82,7 @@ Os testes de interface precisam de um monitor, mas não abrem janelas. A extens�
 - A barra de título leva só o nome e os controles da janela, na posição que o GNOME definir. Os botões do mural ficam na faixa abaixo dela; com a barra lateral aberta, o botão de recolher passa para o cabeçalho dela, e o foco do teclado vai junto.
 - As configurações são a mesma caixa do Entrelinhas: fixa sobre a janela desfocada, sem animação ao abrir ou fechar, com as medidas de lá em `ui/style.css` e as peças em `ui/setting_rows.py`.
 - O arco-íris no canto do mural é só do tema Pride (`ui/pride.py`). Fica atrás das notas, não recebe cliques e quase some quando uma nota ocupa o canto.
+- Os cartões do mural são quadrados: a altura acompanha a coluna, entre 220 e 300 px (`SquareLayout`, em `ui/cards.py`).
 - Notas novas usam o estilo Atmosfera. Uma nota existente só muda de aparência a pedido do usuário.
 - Títulos e frases de abertura com serifa; o resto com a fonte do sistema.
 - Botão de envio: só a seta em repouso; nome e cor de destaque no ponteiro e no foco de teclado. Sucesso só depois de confirmado.
@@ -123,10 +125,11 @@ Versionamento semântico. O número fica em `amargem/__init__.py` e se repete em
 - Tudo o que `enable()` cria precisa ser desfeito em `disable()`.
 - O Shell desliga as extensões ao bloquear a tela. O aplicativo escuta `org.gnome.Shell.ScreenShield` e só recorre às janelas se a extensão não voltar depois do desbloqueio.
 - `org.gnome.Shell.Extensions` é um serviço auxiliar iniciado sob demanda. Consulte primeiro `/org/gnome/Shell`, do próprio Shell, que está sempre no ar.
-- Diálogos embutidos encolhem com a central. Conteúdo maior usa `AuxiliaryWindow`, em `ui/modal.py`; alertas curtos continuam nativos. As configurações são a exceção: ficam embutidas e se adaptam à menor largura da central.
+- Diálogos embutidos encolhem com a central. Conteúdo maior usa `AuxiliaryWindow`, em `ui/modal.py`; perguntas da atualização usam `AskDialog`, no mesmo arquivo, igual às do Entrelinhas; os outros alertas curtos continuam nativos. As configurações são a exceção: ficam embutidas e se adaptam à menor largura da central.
 - Com um diálogo embutido aberto, os atalhos da janela não chegam a ela e fechar a janela fecha só o diálogo.
 - Para soltar o que uma janela conectou, use `unrealize`: `destroy` só chega quando mais nada a referencia.
-- Ao trocar de espaço de trabalho, o Shell tira o foco do teclado no fim da animação. `layer.js` espera 300 ms antes de editar a nota.
+- No CSS do Shell, a borda soma à largura do componente. Um realce no ponteiro muda só cores, nunca medidas.
+- No Wayland, uma janela não se ergue sozinha, nem com licença criada pela extensão; quem a ativa é o Shell, com `Main.activateWindow`.
 - `GtkViewport` encolhe áreas de rolagem internas até o mínimo; as páginas das configurações usam `NATURAL`.
 - Declare em `metadata.json` só as versões do Shell testadas.
 
