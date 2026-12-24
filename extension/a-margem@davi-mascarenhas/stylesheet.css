@@ -45,6 +45,7 @@
 .a-margem-grip { width: 14px; height: 14px; }
 
 .a-margem-swatches { spacing: 7px; padding: 6px 14px 8px 14px; }
-.a-margem-swatch { width: 20px; height: 20px; border-radius: 10px; border: 1px solid rgba(128, 128, 128, 0.45); }
-.a-margem-swatch:hover, .a-margem-swatch:focus { border: 2px solid rgba(128, 128, 128, 0.9); }
-.a-margem-swatch.selected { border: 2px solid -st-accent-color; }
+.a-margem-swatch { width: 18px; height: 18px; border-radius: 11px; border: 2px solid rgba(128, 128, 128, 0.35); }
+/* No Shell, a borda soma à largura: se ela mudasse no ponteiro, as cores vizinhas andariam. */
+.a-margem-swatch:hover, .a-margem-swatch:focus { border-color: rgba(128, 128, 128, 0.9); }
+.a-margem-swatch.selected { border-color: -st-accent-color; }
