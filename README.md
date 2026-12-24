@@ -13,7 +13,7 @@ Notas adesivas para a área de trabalho do GNOME. Ficam sobre o papel de parede,
 - Seis atmosferas para o aplicativo inteiro: Claro, Escuro, Sépia Noturno, Carmim, Pride e Maré.
 - Cor, fonte, tamanho e opacidade próprios em cada nota.
 - Três lugares: na área de trabalho, em janela ou sempre visível.
-- Mural de cartões quadrados, editáveis no lugar; pesquisa, etiquetas, filtros, arquivo e lixeira ficam na barra lateral.
+- Mural de cartões quase quadrados, que crescem com o texto e são editáveis no lugar; pesquisa, etiquetas, filtros, arquivo e lixeira ficam na barra lateral.
 - Histórico, modelos, backup, importação e exportação em TXT, Markdown e JSON.
 - Tudo salvo no próprio computador. Sem conta e sem telemetria. O único acesso à internet é procurar atualizações, e só quando você pede.
 
@@ -28,7 +28,7 @@ Requisitos: Python 3.12, GTK 4.16, Libadwaita 1.7 e PyGObject. A extensão foi v
 Baixe o pacote em [Releases](https://github.com/Davi-Mascarenhas/a-margem/releases) e instale:
 
 ```sh
-sudo apt install ./a-margem_0.2.5_all.deb
+sudo apt install ./a-margem_0.2.6_all.deb
 ```
 
 Ou, a partir do repositório, instale só para o seu usuário, sem `sudo`:
@@ -52,7 +52,7 @@ A instalação pelo próprio aplicativo vale para o pacote `.deb`. Na instalaç�
 
 ## Editar uma nota pelo mural
 
-Clicar em uma nota no mural abre a edição ali mesmo, no próprio cartão. O que você escreve aparece na nota da área de trabalho, e o que muda lá aparece no cartão. **Esc**, o botão de concluir ou um clique fora encerram a edição; o texto é salvo enquanto você digita.
+Clicar em uma nota no mural abre a edição ali mesmo, no próprio cartão, que cresce com o texto até um limite; depois disso, o conteúdo rola. O que você escreve aparece na nota da área de trabalho, e o que muda lá aparece no cartão. **Esc**, o botão de concluir ou um clique fora encerram a edição; o texto é salvo enquanto você digita.
 
 As notas da área de trabalho ficam sempre atrás das janelas. Para escrever nelas, clique direto na nota. Se a nota rápida (Ctrl+Alt+N) nascer atrás de uma janela, a escrita continua no mural.
 
