@@ -1,13 +1,15 @@
 """Decisão de quando recorrer às janelas, sem registrar o aplicativo no D-Bus."""
 
+import os
 import sqlite3
+import sys
 from types import SimpleNamespace
 from unittest import mock
 
 import base  # noqa: F401  Precisa vir antes do GTK.
 from test_notebook import NotebookTestCase
 
-from amargem import app, autostart
+from amargem import __main__, app, autostart
 
 
 class FakeWindow:
@@ -141,6 +143,22 @@ class QuitTest(NotebookTestCase):
         self.assertEqual(reopened.get(notes[0].id).body, "digitado agora")
         self.assertFalse(reopened.config["notes_hidden"])
         self.assertEqual(autostart.paths.autostart_path().read_bytes(), entry)
+
+    def test_update_saves_everything_and_starts_again(self):
+        self.app.run = mock.Mock(return_value=0)
+        note = self.notebook.create()
+        self.notebook.edit(note.id, body="digitado agora")
+        with mock.patch.dict(os.environ), mock.patch.object(app, "Application", lambda: self.app), \
+                mock.patch.object(os, "execv") as execv, \
+                mock.patch.object(sys, "argv", ["/usr/bin/a-margem", "--background"]):
+            __main__.main()
+            execv.assert_not_called()  # Encerrar normalmente não reabre nada.
+            self.app._restart_updated(SimpleNamespace(version="9.0.0"))
+            self.app.quit.assert_called_once_with()
+            __main__.main()
+            execv.assert_called_once_with(sys.executable, [sys.executable, "/usr/bin/a-margem"])
+            self.assertEqual(os.environ[app.UPDATED], "9.0.0")
+        self.assertEqual(self.reopen().get(note.id).body, "digitado agora")
 
     def test_unsaved_text_keeps_the_application_open(self):
         note = self.notebook.create()

@@ -129,6 +129,8 @@ class SettingsPage(Gtk.ScrolledWindow):
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["settings-content"])
         super().__init__(name=name, child=content, hscrollbar_policy=Gtk.PolicyType.NEVER,
                          overlay_scrolling=False)
+        # Sem isto, uma área rolável dentro da página ficaria reduzida à altura mínima.
+        content.get_parent().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
         self.title, self.icon = title, icon
         if heading:
             content.append(poetic_heading(heading))

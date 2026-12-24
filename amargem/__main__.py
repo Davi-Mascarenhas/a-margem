@@ -1,4 +1,5 @@
 import logging
+import os
 import signal
 import sys
 
@@ -14,7 +15,11 @@ def main() -> int:
         return 1
     application = Application()
     signal.signal(signal.SIGINT, signal.SIG_DFL)
-    return application.run(sys.argv)
+    status = application.run(sys.argv)
+    if application.relaunch:
+        # Depois de uma atualização, o mesmo processo recomeça com os arquivos novos.
+        os.execv(sys.executable, [sys.executable, sys.argv[0]])
+    return status
 
 
 if __name__ == "__main__":

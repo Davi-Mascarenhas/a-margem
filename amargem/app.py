@@ -29,10 +29,13 @@ from .service import Service
 from .shell import ExtensionManager, ScreenLock
 from .storage import Storage
 from .sync import Sync
+from .updates import Release, Updater
 
 log = logging.getLogger(__name__)
 FALLBACK_DELAY = 2500
 START_TIMEOUT = 15
+# Leva ao processo reaberto a versão que acabou de ser instalada.
+UPDATED = "A_MARGEM_UPDATED"
 # Códigos de saída de --from-entrelinhas e --import-stdin; fazem parte do contrato.
 EXIT_FAILED, EXIT_INVALID_TEXT, EXIT_TOO_LONG = 1, 2, 3
 
@@ -61,6 +64,8 @@ class Application(Adw.Application):
         self.sync: Sync | None = None
         self.companion: entrelinhas.Installation | None = None
         self._deliveries: dict[str, list[Callable[[str], None]]] = {}
+        self.updater = Updater(lambda: self.notebook.flush(), self._restart_updated)
+        self.relaunch = False
         self.extension: ExtensionManager | None = None
         self.central: Any = None
         self.note_windows: dict[str, Any] = {}
@@ -236,6 +241,12 @@ class Application(Adw.Application):
         if self.central:
             self.central.remember_size()
         self.quit()
+
+    def _restart_updated(self, release: Release) -> None:
+        """Os arquivos já são os novos: continuar neste processo misturaria as versões."""
+        os.environ[UPDATED] = str(release.version)
+        self.relaunch = True
+        self.quit_safely()
 
     # Linha de comando
 
@@ -421,6 +432,10 @@ class Application(Adw.Application):
 
             self.central = MainWindow(self)
             self.central.connect("close-request", self._central_closed)
+            if version := os.environ.pop(UPDATED, ""):
+                self.central.toast(
+                    _("Atualizado para a versão {version}. A extensão acompanha no próximo "
+                      "login.").format(version=version))
         self.central.present()
 
     def _central_closed(self, _window: Gtk.Window) -> bool:

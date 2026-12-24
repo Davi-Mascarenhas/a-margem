@@ -21,6 +21,7 @@ from .pickers import ColorPicker
 from .setting_rows import (
     SettingRow, SettingsPage, SwitchRow, boxed_select, group, shortcut_box, slider,
 )
+from .update_control import UpdateControl
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -732,4 +733,6 @@ class PreferencesDialog(Adw.Dialog):
             "about", _("Sobre"), "help-about-symbolic", about,
             group("", self._link_row(
                 _("Repositório no GitHub"), REPOSITORY.removeprefix("https://"), REPOSITORY)),
+            group(_("Atualizações"), UpdateControl(self.app),
+                  description=_("Você escolhe quando procurar. Sem consultas automáticas.")),
         )

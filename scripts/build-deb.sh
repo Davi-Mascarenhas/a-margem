@@ -7,6 +7,8 @@ output=${1:-"$root/dist"}
 uuid="a-margem@davi-mascarenhas"
 id="io.github.bitdevy.amargem"
 version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$root/amargem/__init__.py")
+# No Debian, só o "~" põe uma prévia (0.3.0-rc.1) antes da versão final.
+debian=$(printf %s "$version" | sed "s,-,~,")
 : "${SOURCE_DATE_EPOCH:=$(git -C "$root" log -1 --format=%ct 2>/dev/null || date +%s)}"
 export SOURCE_DATE_EPOCH
 
@@ -53,7 +55,7 @@ chmod 755 "$stage/usr/bin/a-margem" "$stage/DEBIAN/postinst" "$stage/DEBIAN/prer
 size=$(du -sk --exclude=DEBIAN "$stage" | cut -f1)
 cat > "$stage/DEBIAN/control" <<EOF
 Package: a-margem
-Version: $version
+Version: $debian
 Section: utils
 Priority: optional
 Architecture: all

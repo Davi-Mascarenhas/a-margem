@@ -255,5 +255,17 @@ banner > revealer > widget { background-color: var(--am-soft); color: var(--wind
 .about > label { margin-bottom: 6px; }
 .about { padding-bottom: 14px; }
 .settings .version-pill { padding: 5px 10px; margin: 5px 0 12px 0; border-radius: 20px; background-color: var(--am-soft); color: var(--accent-color); font-size: 11px; }
+.updates > label, .updates > scrolledwindow { margin-top: 8px; }
+.updates .update-version { font-weight: 600; }
+.updates .update-notes { font-size: 13px; }
+.update-warning { margin-top: 14px; padding: 12px 14px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--error-color) 40%, transparent); background-color: color-mix(in srgb, var(--error-color) 7%, var(--am-surface)); color: var(--error-color); font-size: 12px; }
+.update-warning .heading { font-size: 12px; font-weight: 600; }
+.updates progressbar { margin-top: 10px; }
+.updates progressbar > trough, .updates progressbar > trough > progress { min-height: 5px; border-radius: 3px; }
+.update-actions { margin-top: 16px; }
+.settings button.boxed.primary { background-color: var(--accent-bg-color); color: var(--accent-fg-color); border-color: transparent; }
+.settings button.boxed.primary:hover { background-color: var(--accent-bg-color); filter: brightness(1.07); }
+.settings button.boxed.quiet { border-color: transparent; color: var(--am-muted); }
+.settings button.boxed.quiet > label { text-decoration: underline; }
 .settings.narrow .settings-content { padding: 22px 18px; }
 .settings.compact .settings-nav list { padding: 14px 8px; }

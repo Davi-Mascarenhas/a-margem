@@ -23,6 +23,7 @@ from amargem.notebook import Notebook
 from amargem.shell import ExtensionManager
 from amargem.storage import Storage
 from amargem.sync import Sync
+from amargem.updates import Release, Updater, Version
 
 HAS_DISPLAY = Gtk.init_check()
 
@@ -42,6 +43,7 @@ class FakeApplication(Adw.Application):
         self.can_send = True
         self.companion = None
         self.sync = Sync(self.config)
+        self.updater = Updater(lambda: True, lambda _release: None)
         self.sent = []
         self.send_to_entrelinhas = lambda note_id, done: self.sent.append((note_id, done))
         self.watch_shell = lambda listener: lambda: None
@@ -322,6 +324,57 @@ class CentralTest(InterfaceTestCase):
                 rows[title].control, Gtk.AccessibleProperty.LABEL), title)
         self.assertTrue(Gtk.test_accessible_has_property(
             rows["Criar backup"].control, Gtk.AccessibleProperty.DESCRIPTION))
+
+    def about(self):
+        from amargem.ui.preferences import PreferencesDialog
+        from amargem.ui.update_control import UpdateControl
+
+        page = PreferencesDialog(self.central())._stack.get_child_by_name("about")
+        return page, next(descendants(page, UpdateControl))
+
+    def test_about_only_links_to_the_repository(self):
+        from amargem.ui.setting_rows import SettingRow
+
+        links = [row.get_subtitle() for row in descendants(self.about()[0], SettingRow)]
+        self.assertEqual(links, ["github.com/Davi-Mascarenhas/a-margem"])
+
+    def test_nothing_is_fetched_without_permission(self):
+        with mock.patch("amargem.updates._open", side_effect=AssertionError("rede")) as network:
+            _page, control = self.about()
+            self.assertFalse(control._apply.get_visible())
+            shown = []
+            with mock.patch.object(
+                Adw.AlertDialog, "present", lambda dialog, _parent: shown.append(dialog)
+            ), mock.patch.object(self.app.updater, "check") as check:
+                for answer, checks in (("cancel", 0), ("close", 0), ("accept", 1)):
+                    control._check.emit("clicked")
+                    shown[-1].emit("response", answer)
+                    self.assertEqual(check.call_count, checks)
+        network.assert_not_called()
+
+    def test_preview_needs_a_second_confirmation(self):
+        updater = self.app.updater
+        updater.release = Release(
+            Version.parse("9.0.0-rc.1"), "Novidades", True, "", 1, "")
+        with mock.patch("amargem.updates.can_install", return_value=True):
+            _page, control = self.about()
+            updater._show("available")
+            self.assertTrue(control._warning.get_visible())
+            self.assertIn("primary", control._wait.get_css_classes())
+            shown = []
+            with mock.patch.object(
+                Adw.AlertDialog, "present", lambda dialog, _parent: shown.append(dialog)
+            ), mock.patch.object(updater, "apply") as apply:
+                control._apply.emit("clicked")
+                self.assertEqual(shown[0].get_default_response(), "cancel")
+                shown[0].emit("response", "close")
+                apply.assert_not_called()
+                self.assertEqual(updater.phase, "available")
+                shown[0].emit("response", "accept")
+                apply.assert_called_once_with()
+                shown[0].emit("response", "cancel")
+            self.assertEqual((updater.phase, updater.release), ("waiting", None))
+            self.assertFalse(control._apply.get_visible())
 
     def test_scrolling_the_page_does_not_move_a_slider(self):
         from amargem.ui.setting_rows import slider
