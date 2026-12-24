@@ -730,14 +730,6 @@ class PreferencesDialog(Adw.Dialog):
             about.append(widget)
         return SettingsPage(
             "about", _("Sobre"), "help-about-symbolic", about,
-            group(
-                "",
-                self._link_row(_("Repositório no GitHub"), REPOSITORY.removeprefix("https://"),
-                               REPOSITORY),
-                self._link_row(_("Histórico de versões"), _("O que mudou em cada uma"),
-                               f"{REPOSITORY}/blob/main/CHANGELOG.md"),
-                self._link_row(_("Licença"), "MIT", f"{REPOSITORY}/blob/main/LICENSE"),
-                self._link_row(_("Relatar um problema"), _("Nenhuma nota é incluída no relato"),
-                               f"{REPOSITORY}/issues/new"),
-            ),
+            group("", self._link_row(
+                _("Repositório no GitHub"), REPOSITORY.removeprefix("https://"), REPOSITORY)),
         )
