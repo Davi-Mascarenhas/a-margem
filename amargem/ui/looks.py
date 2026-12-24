@@ -43,10 +43,8 @@ def atmosphere_css(look: Atmosphere) -> str:
         "error-bg-color": look.danger, "error-fg-color": on_danger, "error-color": look.danger,
         "am-muted": look.muted, "am-border": look.border, "am-hover": look.hover,
         "am-soft": look.accent_soft, "am-surface": look.surface, "am-sidebar": look.sidebar,
-        "am-glow": rgba(look.accent, look.glow),
         "am-shadow": rgba("#000000", 0.3 if look.dark else 0.1),
         "am-lift": look.lift,
-        "am-mural": look.mural,
         "am-rule": look.border if look.name == "pride" else "transparent",
         "am-spectrum": spectrum_bands() if look.name == "pride" else "transparent, transparent",
     }

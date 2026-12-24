@@ -19,10 +19,6 @@ class AtmosphereTest(NotebookTestCase):
                      (look.bg, look.surface, look.sidebar, look.hover, look.accent_soft)]
             pairs += [(look.muted, ground) for ground in
                       (look.bg, look.surface, look.sidebar, look.hover)]
-            # No mural, os dois brilhos podem se encontrar atrás do texto.
-            for ground in (look.bg, look.mural):
-                lit = palette.mix(ground, look.accent, look.glow)
-                pairs.append((look.muted, palette.mix(lit, look.accent, look.glow)))
             pairs += [(look.accent_text, look.accent), (look.accent_ink, look.accent_soft),
                       (look.accent_ink, look.bg), (look.danger, look.bg)]
             for ink, ground in pairs:

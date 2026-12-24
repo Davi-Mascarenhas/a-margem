@@ -120,13 +120,8 @@ banner > revealer > widget { background-color: var(--am-soft); color: var(--wind
 .mural-tools button.error { min-height: 26px; padding: 0 10px; color: var(--error-color); }
 .mural-tools .place { font-size: 13px; color: var(--am-muted); }
 .mural-tools .count { font-size: 12px; font-feature-settings: "tnum"; }
-.mural {
-  background-color: var(--window-bg-color);
-  background-image:
-    radial-gradient(circle at 18% 18%, var(--am-glow), transparent 55%),
-    radial-gradient(circle at 82% 78%, var(--am-glow), transparent 50%),
-    linear-gradient(135deg, var(--am-mural), var(--window-bg-color));
-}
+/* A mesma cor lisa da janela do Entrelinhas. */
+.mural { background-color: var(--window-bg-color); }
 .notes-grid, .notes-list { background: none; padding: 2px 10px 24px 10px; }
 .notes-grid > box { border-radius: 11px; }
 .notes-list > row { padding: 0; margin: 1px 0; border-radius: 9px; background: none; }

@@ -30,18 +30,8 @@ class Atmosphere:
     danger: str
 
     @property
-    def mural(self) -> str:
-        """Canto mais fechado do degradê que fica atrás das notas."""
-        return mix(self.sidebar, self.bg, 0.4)
-
-    @property
     def lift(self) -> str:
         return LIFTS[self.name]
-
-    @property
-    def glow(self) -> float:
-        """Força do brilho de destaque que se soma ao mural."""
-        return 0.09 if self.dark else 0.07
 
     @property
     def accent_ink(self) -> str:
@@ -62,10 +52,7 @@ def _readable(color: str, ink: str, backgrounds: tuple[str, ...]) -> str:
 def _build(*values: object) -> Atmosphere:
     look = Atmosphere(*values)
     grounds = (look.bg, look.surface, look.sidebar)
-    # No pior ponto do mural, os dois brilhos se encontram.
-    peaks = tuple(mix(mix(ground, look.accent, look.glow), look.accent, look.glow)
-                  for ground in (look.bg, look.mural))
-    return replace(look, muted=_readable(look.muted, look.text, (*grounds, look.hover, *peaks)),
+    return replace(look, muted=_readable(look.muted, look.text, (*grounds, look.hover)),
                    danger=_readable(look.danger, look.text, grounds))
 
 
