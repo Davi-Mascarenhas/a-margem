@@ -9,7 +9,7 @@ Arquitetura, comandos e convenções do À Margem. A situação atual e os próx
 ## Filosofia
 
 - A nota é o centro. Controles só aparecem quando são necessários.
-- Tudo é local. Sem conta, rede ou telemetria.
+- Tudo é local. Sem conta nem telemetria. A rede só é usada em `updates.py`, e só depois de um clique em **Procurar atualização**.
 - Nenhum texto do usuário pode se perder.
 - Nenhum botão sem função e nenhuma promessa que o Wayland não permita cumprir.
 - Não virar uma plataforma genérica de widgets.
@@ -30,6 +30,8 @@ janelas GTK (amargem/ui) ──────────────────�
 - A extensão desenha e recebe eventos, sem acessar o banco. Ela se registra com `RegisterShell`; se sumir, o aplicativo abre as notas em janelas.
 - O indicador acompanha o processo: some quando o aplicativo é encerrado e volta quando ele inicia.
 - `palette.appearance()` calcula as cores das notas usadas nos dois lados; `atmosphere.py` guarda as seis atmosferas da interface.
+- Clicar em uma nota no mural chama `app.edit_note()`: com a extensão, a nota recebe o foco na área de trabalho; sem ela, abre em janela. **Abrir em janela** continua no menu.
+- `updates.py` consulta as versões do GitHub, baixa, confere (SHA-256 publicado, nome e versão do pacote) e instala com `pkexec apt-get`. Segue as regras do Entrelinhas: permissão a cada consulta, estável antes de prévia, só HTTPS e uma operação por vez. Depois de instalar, o processo salva tudo e se substitui pela versão nova.
 - `sync.py` lê e escreve o arquivo de preferências em comum com o Entrelinhas. Só mudanças feitas pelo usuário deste lado são gravadas.
 
 ## Estrutura
@@ -44,6 +46,7 @@ janelas GTK (amargem/ui) ──────────────────�
 | `amargem/atmosphere.py`, `palette.py` | Atmosferas, cores e contraste |
 | `amargem/sync.py` | Aparência sincronizada com o Entrelinhas |
 | `amargem/entrelinhas.py` | Detecção, leitura das preferências e envio ao Entrelinhas |
+| `amargem/updates.py`, `ui/update_control.py` | Atualização a pedido e seus controles na aba Sobre |
 | `amargem/shell.py` | Estado, instalação e atalhos da extensão |
 | `amargem/ui/` | Mural, janela de nota, diálogos, configurações e botão de envio |
 | `extension/` | Extensão do GNOME Shell |
@@ -92,6 +95,7 @@ Os testes de interface precisam de um monitor, mas não abrem janelas. A extens�
 - Textos visíveis passam por `_()` ou `ngettext()`.
 - Validação de dados fica em `models.py`, não na interface.
 - Nunca registrar conteúdo de notas em logs.
+- Testes de atualização usam um servidor local e comandos falsos. Nunca crie uma versão no GitHub para testar.
 - Mudança no banco exige nova migração; migrações publicadas não mudam.
 - Testes usam `ProfileTestCase`, que isola os diretórios XDG. Nunca use o perfil real.
 - Atualize `ROADMAP.md` e `CHANGELOG.md` junto com o comportamento.
@@ -106,7 +110,7 @@ Os testes de interface precisam de um monitor, mas não abrem janelas. A extens�
 
 ## Versões
 
-Versionamento semântico. O número fica em `amargem/__init__.py` e se repete em `metadata.json`, no AppStream e no `CHANGELOG.md`. Só avance quando houver o que publicar, e só chame de estável o que foi validado em uso real.
+Versionamento semântico. O número fica em `amargem/__init__.py` e se repete em `metadata.json`, no AppStream e no `CHANGELOG.md`. A atualização pelo aplicativo depende da tag `vX.Y.Z` e do arquivo `a-margem_X.Y.Z_all.deb` na versão publicada; uma prévia (`-rc.1`) precisa estar marcada como pré-release. Só avance quando houver o que publicar, e só chame de estável o que foi validado em uso real.
 
 ## GNOME e Wayland
 
@@ -122,6 +126,8 @@ Versionamento semântico. O número fica em `amargem/__init__.py` e se repete em
 - Diálogos embutidos encolhem com a central. Conteúdo maior usa `AuxiliaryWindow`, em `ui/modal.py`; alertas curtos continuam nativos. As configurações são a exceção: ficam embutidas e se adaptam à menor largura da central.
 - Com um diálogo embutido aberto, os atalhos da janela não chegam a ela e fechar a janela fecha só o diálogo.
 - Para soltar o que uma janela conectou, use `unrealize`: `destroy` só chega quando mais nada a referencia.
+- Ao trocar de espaço de trabalho, o Shell tira o foco do teclado no fim da animação. `layer.js` espera 300 ms antes de editar a nota.
+- `GtkViewport` encolhe áreas de rolagem internas até o mínimo; as páginas das configurações usam `NATURAL`.
 - Declare em `metadata.json` só as versões do Shell testadas.
 
 ## Entrelinhas
