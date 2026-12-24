@@ -30,7 +30,8 @@ janelas GTK (amargem/ui) ──────────────────�
 - A extensão desenha e recebe eventos, sem acessar o banco. Ela se registra com `RegisterShell`; se sumir, o aplicativo abre as notas em janelas.
 - O indicador acompanha o processo: some quando o aplicativo é encerrado e volta quando ele inicia.
 - `palette.appearance()` calcula as cores das notas usadas nos dois lados; `atmosphere.py` guarda as seis atmosferas da interface.
-- Clicar em uma nota no mural abre o `InlineEditor` (`ui/inline_editor.py`) no próprio cartão ou linha, com os mesmos editores da janela de nota. Tudo passa pelo `notebook`, e por isso a extensão e o mural se acompanham. Durante a edição, a ordem do mural fica parada.
+- Clicar em uma nota no mural abre o `InlineEditor` (`ui/inline_editor.py`) no próprio cartão ou linha, com os mesmos editores da janela de nota. Tudo passa pelo `notebook`, e por isso a extensão e o mural se acompanham. Durante a edição, a ordem do mural fica parada e nenhum cartão troca de coluna.
+- O `Mural` (`ui/mural.py`) distribui os cartões, porque a `GtkGridView` só tem colunas iguais. Ele mede todas as notas com um cartão modelo, mas só cria os cartões perto do trecho visível.
 - A extensão nunca tira uma nota da camada da área de trabalho. Se uma nota recém-criada estiver coberta ou oculta, ela chama `EditNote`: o aplicativo abre o cartão, devolve o caminho da janela e a extensão a traz para a frente.
 - `updates.py` consulta as versões do GitHub, baixa, confere (SHA-256 publicado, nome e versão do pacote) e instala com `pkexec apt-get`. Segue as regras do Entrelinhas: permissão a cada consulta, estável antes de prévia, só HTTPS e uma operação por vez. Depois de instalar, o processo salva tudo e se substitui pela versão nova.
 - `sync.py` lê e escreve o arquivo de preferências em comum com o Entrelinhas. Só mudanças feitas pelo usuário deste lado são gravadas.
@@ -82,7 +83,7 @@ Os testes de interface precisam de um monitor, mas não abrem janelas. A extens�
 - A barra de título leva só o nome e os controles da janela, na posição que o GNOME definir. Os botões do mural ficam na faixa abaixo dela; com a barra lateral aberta, o botão de recolher passa para o cabeçalho dela, e o foco do teclado vai junto.
 - As configurações são a mesma caixa do Entrelinhas: fixa sobre a janela desfocada, sem animação ao abrir ou fechar, com as medidas de lá em `ui/style.css` e as peças em `ui/setting_rows.py`.
 - O arco-íris no canto do mural é só do tema Pride (`ui/pride.py`). Fica atrás das notas, não recebe cliques e quase some quando uma nota ocupa o canto.
-- Os cartões do mural são quadrados: a altura acompanha a coluna, entre 220 e 300 px (`SquareLayout`, em `ui/cards.py`).
+- Os cartões do mural são quase quadrados: a altura padrão é 92% da largura, porque um quadrado exato com pouco texto parece alto. Com mais texto, o cartão cresce para baixo e depois para duas colunas, até 400 px de altura (`ui/mural.py`). O que passa disso termina em reticências na prévia e rola na edição.
 - Notas novas usam o estilo Atmosfera. Uma nota existente só muda de aparência a pedido do usuário.
 - Títulos e frases de abertura com serifa; o resto com a fonte do sistema.
 - Botão de envio: só a seta em repouso; nome e cor de destaque no ponteiro e no foco de teclado. Sucesso só depois de confirmado.
