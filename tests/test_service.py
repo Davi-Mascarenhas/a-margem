@@ -233,7 +233,8 @@ class PayloadTest(NotebookTestCase):
             self.assertEqual(json.loads(json.dumps(result))["kind"], kind)
             self.assertIn("ink", result["look"])
         self.assertIn(highlight.COLORS["light"]["number"], payload(
-            self.notebook.create("code", body="x = 1", data={"language": "python"}))["markup"])
+            self.notebook.create("code", body="x = 1", color="#FFF0B8",
+                                 data={"language": "python"}))["markup"])
 
 
 class ExtensionFallbackTest(NotebookTestCase):
