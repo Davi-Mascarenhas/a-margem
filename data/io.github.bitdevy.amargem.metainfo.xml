@@ -14,7 +14,7 @@
       <li>Texto, tarefas, lembretes, imagens, links, código, contagem regressiva e Markdown.</li>
       <li>Quatro estilos, com cor, fonte e opacidade próprias em cada nota.</li>
       <li>Notas na área de trabalho, em janelas ou sempre visíveis.</li>
-      <li>Tudo salvo no próprio computador, sem conta e sem internet.</li>
+      <li>Tudo salvo no próprio computador, sem conta. A internet só é usada quando você pede para procurar atualizações.</li>
     </ul>
   </description>
   <launchable type="desktop-id">io.github.bitdevy.amargem.desktop</launchable>
@@ -25,6 +25,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.4" date="2026-12-23">
+      <description>
+        <p>Notas novas quase quadradas, clique no mural que leva à nota na área de trabalho e atualização pela aba Sobre.</p>
+      </description>
+    </release>
     <release version="0.2.3" date="2026-12-23">
       <description>
         <p>Barra lateral do topo ao rodapé, arco-íris do tema Pride no canto do mural e configurações sem animação.</p>

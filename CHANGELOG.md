@@ -2,6 +2,13 @@
 
 O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## 0.2.4 - 2026-12-23
+
+- Notas novas quase quadradas, como um post-it. As existentes mantêm o tamanho.
+- Clicar em uma nota no mural leva a ela na área de trabalho, pronta para escrever, em vez de abrir outra janela. Se as notas estiverem ocultas, o aplicativo pergunta antes de mostrá-las.
+- Atualização em **Configurações > Sobre**: procura, baixa, confere e instala uma versão nova, sempre a pedido e com confirmação extra para pré-releases. É o único acesso do aplicativo à internet.
+- Aba Sobre com um único link, o do repositório.
+
 ## 0.2.3 - 2026-12-23
 
 - Barra lateral do topo ao rodapé da janela, com o botão de recolher no próprio cabeçalho. Pesquisa em toda a largura, filtro e menu ao lado de "Notas", e ícones e textos na mesma linha.

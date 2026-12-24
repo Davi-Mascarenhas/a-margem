@@ -1,6 +1,6 @@
 # Situação do projeto
 
-Atualizado em 23 de dezembro de 2026, na versão 0.2.3.
+Atualizado em 23 de dezembro de 2026, na versão 0.2.4.
 
 ## Implementado
 
@@ -11,11 +11,12 @@ Atualizado em 23 de dezembro de 2026, na versão 0.2.3.
 - Mural com barra lateral, configurações e apresentação inicial.
 - Lembretes, contagem regressiva, modelos, etiquetas, lixeira, backup, importação e exportação.
 - Entrelinhas, do lado do À Margem: aparência sincronizada, envio de notas com confirmação e recebimento com limite de 1.200 caracteres.
+- Atualização pela aba Sobre, só a pedido, com o pacote conferido antes de instalar.
 - Pacote `.deb`, instalação local sem `sudo`, ícone, metadados AppStream e ativação por D-Bus.
 
 ## Pendente
 
-- O outro lado da sincronização: o Entrelinhas ainda não lê `sync.json` nem tem o botão para enviar textos. O contrato está em `docs/integracao-entrelinhas.md`.
+- O outro lado da sincronização: a versão estável do Entrelinhas ainda não lê `sync.json` nem tem o botão para enviar textos. O contrato está em `docs/integracao-entrelinhas.md`.
 - Desfoque nas janelas do estilo Vidro. O GTK não oferece esse recurso no Wayland.
 - Cantos arredondados no desfoque da extensão.
 - Traduções. As mensagens já passam por `gettext`; faltam os catálogos.
@@ -25,7 +26,8 @@ Atualizado em 23 de dezembro de 2026, na versão 0.2.3.
 ## Problemas conhecidos
 
 - O GNOME guarda a extensão na memória. Trocar a cópia do perfil pela do pacote, ou o contrário, durante a sessão deixa a extensão com erro até o próximo login. O aplicativo avisa e oferece encerrar a sessão.
-- Não há atualização pelo aplicativo: uma versão nova é instalada pelo pacote. O botão **Atualizar** das configurações só renova a cópia da extensão no perfil do usuário.
+- A atualização pela aba Sobre vale só para o pacote `.deb`, e a extensão nova só entra em uso no próximo login. O botão **Atualizar** da área de trabalho só renova a cópia da extensão no perfil do usuário.
+- O pacote baixado é conferido pelo SHA-256 que o GitHub publica, e não por uma assinatura própria. Isso protege contra um arquivo trocado ou corrompido no caminho, mas não contra uma conta do GitHub invadida.
 - Notas criadas nos primeiros instantes da sessão, antes de a dock ocupar seu espaço, podem ficar próximas demais. **Trazer notas para a tela** reorganiza.
 - Se a gravação de uma nota da área de trabalho falhar, o texto fica guardado no aplicativo e é tentado de novo, mas o aviso só aparece quando a nota está aberta em janela.
 - O arquivo vinculado que muda fora enquanto a nota está sendo editada desfaz o vínculo, para não sobrescrever o que está no disco.
@@ -38,6 +40,12 @@ Atualizado em 23 de dezembro de 2026, na versão 0.2.3.
 - Lembretes usam o relógio do sistema (`timerfd`), que acorda corretamente depois de suspender.
 
 ## Testes
+
+Feitos na 0.2.4, em um GNOME Shell 51 isolado, sem tela física, com perfil temporário e desenho por software:
+
+- Clique no mural em notas abertas, fechadas, recolhidas, ocultas, na lixeira e em outro espaço de trabalho, digitando logo depois.
+- Atualização com um servidor local no lugar do GitHub e a instalação simulada: versão estável, pré-release, cancelamento da senha, erros e arquivo adulterado; reinício do aplicativo com o texto recém-digitado salvo.
+- Consulta e download reais da versão publicada, sem instalar.
 
 Feitos na 0.2.0, em um GNOME Shell 51 isolado, sem tela física, com perfil temporário e desenho por software:
 
@@ -88,6 +96,7 @@ Ainda por fazer:
 - Sincronização com um Entrelinhas que já conheça o contrato.
 - Edição simultânea de uma nota vinculada com o Entrelinhas verdadeiro.
 - Leitor de tela.
+- Instalação de uma atualização real pela aba Sobre.
 
 ## Próximos passos
 
