@@ -6,6 +6,7 @@ from gi.repository import Adw, Gtk
 
 from .. import updates
 from ..i18n import _
+from .modal import AskDialog
 
 if TYPE_CHECKING:
     from ..app import Application
@@ -113,40 +114,35 @@ class UpdateControl(Gtk.Box):
                 # O botão usado ficou desligado durante a consulta; o foco segue para a escolha.
                 (self._wait if preview else self._apply if possible else self._check).grab_focus()
 
-    def _ask(self, heading: str, body: str, cancel: str, accept: str, accepted, *,
-             suggest: str = "accept") -> None:
-        dialog = Adw.AlertDialog(heading=heading, body=body, close_response="close")
-        dialog.add_response("cancel", cancel)
-        dialog.add_response("accept", accept)
-        dialog.set_response_appearance(suggest, Adw.ResponseAppearance.SUGGESTED)
-        dialog.set_default_response(suggest)
-        dialog.connect("response", lambda _dialog, answer: accepted(answer))
-        dialog.present(self)
-
     def _ask_to_check(self) -> None:
-        self._ask(
+        AskDialog(
             _("Permitir acesso à internet para procurar atualizações?"),
             _("O À Margem consultará versões estáveis e pré-releases no GitHub. Nenhuma nota será "
               "enviada. A autorização vale para esta consulta e para o download que você "
               "solicitar em seguida."),
-            _("Cancelar"), _("Permitir consulta"),
-            lambda answer: answer == "accept" and self.updater.check())
+            [("cancel", _("Cancelar")), ("allow", _("Permitir consulta"))], "allow",
+        ).ask(self, lambda answer: answer == "allow" and self.updater.check())
 
     def _ask_to_apply(self) -> None:
         release = self.updater.release
-        if not release.prerelease:
+        if self.updater.phase == "ready":  # Já confirmada; faltou só a senha.
             self.updater.apply()
             return
-
-        def answered(answer: str) -> None:
-            if answer == "accept":
-                self.updater.apply()
-            elif answer == "cancel":
-                self.updater.wait_for_stable()
-
-        self._ask(
+        # A janela da senha é do sistema, por segurança; aqui ela pelo menos é anunciada.
+        password = _("Depois do download, o sistema pedirá sua senha em uma janela própria. O que "
+                     "você escreveu é salvo, e o À Margem reabre sozinho.")
+        if not release.prerelease:
+            AskDialog(
+                _("Instalar a versão {version}?").format(version=release.version), password,
+                [("cancel", _("Cancelar")), ("apply", _("Baixar e instalar"))], "apply",
+            ).ask(self, lambda answer: answer == "apply" and self.updater.apply())
+            return
+        actions = {"wait": self.updater.wait_for_stable, "apply": self.updater.apply}
+        AskDialog(
             _("Tem certeza de que deseja instalar esta pré-release?"),
             _("A versão {version} ainda está em avaliação e pode ter falhas. Se preferir, espere a "
-              "versão estável: nada muda no aplicativo.").format(version=release.version),
-            _("Esperar versão estável"), _("Atualizar para pré-release"), answered,
-            suggest="cancel")
+              "versão estável: nada muda no aplicativo.").format(version=release.version)
+            + "\n\n" + password,
+            [("apply", _("Atualizar para pré-release")), ("wait", _("Esperar versão estável"))],
+            "wait",
+        ).ask(self, lambda answer: actions[answer]())

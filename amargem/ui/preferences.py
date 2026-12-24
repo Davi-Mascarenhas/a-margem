@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .. import APP_ID, APP_NAME, REPOSITORY, __version__, autostart, entrelinhas, exchange, shell
 from ..atmosphere import SYSTEM
@@ -17,6 +17,7 @@ from . import dialogs
 from .appearance import COLOR_HINTS, FONT_LABELS
 from .atmospheres import FOLLOW_SYSTEM, FOLLOW_SYSTEM_HINT, AtmospherePicker, follow_system
 from .integration import ExtensionRow, SyncRow, import_look, sync_status
+from .modal import InstantDialog
 from .pickers import ColorPicker
 from .setting_rows import (
     SettingRow, SettingsPage, SwitchRow, boxed_select, group, shortcut_box, slider,
@@ -97,53 +98,21 @@ class ShortcutDialog(Adw.AlertDialog):
         self.close()
 
 
-class PreferencesDialog(Adw.Dialog):
+class PreferencesDialog(InstantDialog):
     """A caixa de configurações do Entrelinhas: fixa sobre a janela, com as categorias ao lado."""
 
     def __init__(self, central: "MainWindow"):
         super().__init__(
             title=_("Configurações"), content_width=780, content_height=550,
             width_request=340,
-            height_request=240, presentation_mode=Adw.DialogPresentationMode.FLOATING, css_classes=["settings"])
+            height_request=240, css_classes=["settings"])
         self.central = central
         self.app, self.config, self.notebook = central.app, central.config, central.notebook
         self._build()
-        # `can_close` desligado leva todo fechamento a `close-attempt`, que o faz sem animação.
-        self.set_can_close(False)
-        self.connect("close-attempt", self._vanish)
         for page in (self._appearance(), self._notes(), self._desktop(), self._entrelinhas(),
                      self._shortcuts(), self._data(), self._about()):
             self._add(page)
         self.show_page("appearance")
-
-    def appear(self) -> None:
-        """Abre na hora, como no Entrelinhas; o Libadwaita só anima se o GTK permitir."""
-        self._hold_animations()
-        # A animação começaria quando a caixa aparece na tela, e não aqui.
-        self._frames = 0
-        self.add_tick_callback(self._opened)
-        self.present(self.central)
-
-    def _opened(self, _dialog: Gtk.Widget, _clock: Gdk.FrameClock) -> bool:
-        self._frames += 1
-        if self._frames < 3:
-            return GLib.SOURCE_CONTINUE
-        self._release_animations()
-        return GLib.SOURCE_REMOVE
-
-    def _vanish(self, _dialog: Adw.Dialog) -> None:
-        self._hold_animations()
-        self.force_close()
-        self._release_animations()
-
-    @staticmethod
-    def _hold_animations() -> None:
-        Gtk.Settings.get_default().set_property("gtk-enable-animations", False)
-
-    @staticmethod
-    def _release_animations() -> None:
-        # Desfaz a troca, em vez de fixar um valor: a preferência do sistema volta a valer.
-        Gtk.Settings.get_default().reset_property("gtk-enable-animations")
 
     def _build(self) -> None:
         self._stack = Gtk.Stack(
@@ -158,29 +127,14 @@ class PreferencesDialog(Adw.Dialog):
         navigation = Gtk.ScrolledWindow(
             child=self._categories, css_classes=["settings-nav"], width_request=165,
             hscrollbar_policy=Gtk.PolicyType.NEVER)
-        close = Gtk.Button(icon_name="window-close-symbolic", css_classes=["flat"],
-                           tooltip_text=_("Fechar"))
-        close.connect("clicked", lambda _button: self.close())
-        header = Gtk.Box(css_classes=["settings-header"])
-        header.append(Gtk.Label(label=self.get_title(), xalign=0, hexpand=True))
-        header.append(close)
         self._toasts = Adw.ToastOverlay(child=self._stack)
         columns = Gtk.Box(vexpand=True)
         columns.append(navigation)
         columns.append(self._toasts)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.append(header)
+        box.append(self._header(self.get_title()))
         box.append(columns)
         self.set_child(box)
-        outside = Gtk.GestureClick(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        outside.connect("released", self._clicked)
-        self.add_controller(outside)
-        # Com um diálogo aberto, os atalhos da janela não chegam a ela.
-        shortcuts = Gtk.ShortcutController()
-        shortcuts.add_shortcut(Gtk.Shortcut.new(
-            Gtk.ShortcutTrigger.parse_string("<Control>w"),
-            Gtk.CallbackAction.new(lambda *_args: self.close() or True)))
-        self.add_controller(shortcuts)
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 640px"))
         narrow.add_setter(navigation, "width-request", 145)
         narrow.connect("apply", lambda _b: self._narrow(True))
@@ -210,12 +164,6 @@ class PreferencesDialog(Adw.Dialog):
         (self.add_css_class if compact else self.remove_css_class)("compact")
         for label in self._names:
             label.set_visible(not compact)
-
-    def _clicked(self, _gesture: Gtk.GestureClick, _times: int, x: float, y: float) -> None:
-        """Clicar no fundo escurecido fecha a caixa."""
-        inside, area = self.get_child().compute_bounds(self)
-        if inside and not area.contains_point(Graphene.Point().init(x, y)):
-            self.close()
 
     def _add(self, page: SettingsPage) -> None:
         self._stack.add_named(page, page.get_name())

@@ -955,7 +955,7 @@ class MainWindow(Adw.ApplicationWindow):
             self._preferences = PreferencesDialog(self)
             self._preferences.connect("closed", self._preferences_closed)
             self._toolbar.add_css_class("behind")
-            self._preferences.appear()
+            self._preferences.appear(self)
         if page:
             self._preferences.show_page(page)
 

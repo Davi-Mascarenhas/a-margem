@@ -267,5 +267,9 @@ banner > revealer > widget { background-color: var(--am-soft); color: var(--wind
 .settings button.boxed.primary:hover { background-color: var(--accent-bg-color); filter: brightness(1.07); }
 .settings button.boxed.quiet { border-color: transparent; color: var(--am-muted); }
 .settings button.boxed.quiet > label { text-decoration: underline; }
+.ask-message { padding: 24px 24px 0 24px; font-size: 13px; line-height: 1.45; color: var(--am-muted); }
+.ask-actions { padding: 24px; }
+.settings.ask button.boxed { font-size: 12px; padding: 7px 11px; }
+.settings button.boxed.plain { border-color: transparent; }
 .settings.narrow .settings-content { padding: 22px 18px; }
 .settings.compact .settings-nav list { padding: 14px 8px; }
