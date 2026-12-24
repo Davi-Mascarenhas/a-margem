@@ -44,15 +44,16 @@ REPEAT_LABELS = {
     "monthly": _("Todo mês"),
 }
 
+# Quase quadradas, como um bloco adesivo. Valem só para notas novas.
 DEFAULT_SIZES = {
-    "text": (260, 220),
+    "text": (260, 260),
     "checklist": (270, 280),
-    "reminder": (270, 220),
-    "image": (300, 260),
-    "links": (290, 230),
-    "code": (380, 260),
-    "countdown": (270, 190),
-    "markdown": (320, 300),
+    "reminder": (260, 260),
+    "image": (280, 280),
+    "links": (270, 270),
+    "code": (340, 320),
+    "countdown": (240, 220),
+    "markdown": (300, 300),
 }
 MIN_WIDTH, MIN_HEIGHT = 160, 90
 MAX_WIDTH, MAX_HEIGHT = 1600, 1600
@@ -145,7 +146,7 @@ class Note:
     x: int = -1
     y: int = -1
     width: int = 260
-    height: int = 220
+    height: int = 260
     monitor_connector: str = ""
     workspace_index: int = -1
     reminder_at: str = ""

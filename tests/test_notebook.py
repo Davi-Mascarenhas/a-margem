@@ -36,6 +36,16 @@ class NotebookTestCase(ProfileTestCase):
 
 
 class NotebookTest(NotebookTestCase):
+    def test_new_notes_are_nearly_square_and_old_ones_keep_their_size(self):
+        old = self.notebook.create(width=260, height=220)
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                note = self.notebook.create(kind)
+                self.assertLessEqual(max(note.width, note.height) / min(note.width, note.height), 1.1)
+        self.notebook.edit(old.id, body="continua igual")
+        reopened = self.reopen().get(old.id)
+        self.assertEqual((reopened.width, reopened.height), (260, 220))
+
     def test_creates_every_kind_with_every_style(self):
         for kind in KINDS:
             for style in STYLES:
